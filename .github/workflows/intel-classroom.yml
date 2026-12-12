@@ -23,6 +23,14 @@ jobs:
         run: /opt/local/bin/port installed
       - name: Compile and verify the single-PHP runtime
         run: python intel/stage.py
+      - name: Collect additional library sources and notices
+        run: python intel/collect-sources.py
+      - uses: actions/upload-artifact@v6
+        with:
+          name: intel-additional-sources
+          path: artifacts/fairway-xmp-0.2.1-intel-additional-sources.tar.gz
+          retention-days: 7
+          compression-level: 0
       - name: Preserve verified Intel runtime and linked dependency inventory
         run: |
           mkdir -p artifacts
@@ -50,6 +58,7 @@ jobs:
           app='src-tauri/target/release/bundle/macos/Fairway XMP.app'
           ditto artifacts/hosts-helper/Library "$app/Contents/Library"
           python scripts/verify_macos_permissions.py "$app"
+          python intel/verify-app.py "$app" "$GITHUB_SHA"
           python scripts/check_signed_php.py "$app"
           tar -czf artifacts/intel-app.tar.gz "$app"
       - uses: actions/upload-artifact@v6

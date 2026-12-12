@@ -14,7 +14,14 @@ curl -fLsS --retry 3 -o ports.tar.gz "https://codeload.github.com/macports/macpo
 tar -xzf ports.tar.gz
 ports="/opt/classroom-ports-$revision"
 sudo mv "macports-ports-$revision" "$ports"
+# The package normally installs an official platform index. Reuse it only
+# for unchanged recipes. MacPorts regenerates changed and new entries.
+installed_port=$(/opt/local/bin/port -q dir zlib || true)
+installed_tree=$(dirname "$(dirname "$installed_port")")
+if test -n "$installed_port" && test -d "$installed_tree/_resources"; then
+    sudo python3 "$GITHUB_WORKSPACE/intel/seed-index.py" "$installed_tree" "$ports"
+fi
 echo "file://$ports [default]" | sudo tee /opt/local/etc/macports/sources.conf
 cd "$ports"
 sudo /opt/local/bin/portindex > "$work/portindex.log"
-sudo /opt/local/bin/port -N install pkgconfig libxml2 openssl3 curl libiconv sqlite3 zlib libpng libjpeg-turbo freetype oniguruma icu libsodium libzip openldap postgresql17 pcre2
+sudo /opt/local/bin/port -N install pkgconfig libxml2 openssl3 curl libiconv sqlite3 zlib libpng libjpeg-turbo freetype oniguruma6 icu libsodium libzip openldap postgresql17 pcre2
