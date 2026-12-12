@@ -22,7 +22,12 @@ for file in app.rglob("*"):
         continue
     subprocess.run(["lipo", file, "-verify_arch", "x86_64"], check=True)
     loads = subprocess.check_output(["otool", "-arch", "x86_64", "-L", file], text=True)
-    if any(prefix in loads for prefix in ("/opt/local/", "/opt/homebrew/", "/usr/local/", "@@HOMEBREW_", "/Users/runner/")):
-        raise ValueError(f"A library in {file} requires the builder's filesystem")
+    # otool prints the filename in the header, including the runner's checkout path.
+    for line in loads.splitlines():
+        if not line.startswith("\t"):
+            continue
+        dependency = line.strip().split(" (")[0]
+        if dependency.startswith(("/opt/local/", "/opt/homebrew/", "/usr/local/", "@@HOMEBREW_", "/Users/runner/")):
+            raise ValueError(f"{file} links to the build-machine path {dependency}")
     checked += 1
 print(f"Verified x86_64 architecture and build-machine library paths in {checked} native files.")
