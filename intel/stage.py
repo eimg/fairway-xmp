@@ -107,9 +107,14 @@ def stage_vendor():
         rt.copy(tree / "bin" / name, DEST / "mysql/bin" / name)
     for name in ("libssl.3.dylib", "libcrypto.3.dylib"):
         rt.copy(tree / "lib" / name, DEST / "mysql/lib" / name)
+    # The server loads this standard component at runtime. Version checks alone
+    # do not exercise it; the service recovery test covers account changes.
+    rt.copy(tree / "lib/plugin/component_reference_cache.so",
+            DEST / "mysql/lib/plugin/component_reference_cache.so")
     rt.copy(tree / "share", DEST / "mysql/share")
     rt.copy(tree / "lib/private/icudt77l", DEST / "mysql/lib/private/icudt77l")
-    rt.copy(tree / "LICENSE", DEST / "licenses/mysql/LICENSE")
+    for notice in ("LICENSE", "docs/INFO_SRC", "docs/INFO_BIN"):
+        rt.copy(tree / notice, DEST / "licenses/mysql" / Path(notice).name)
     archive, _ = rt.download("https://github.com/axllent/mailpit/releases/download/v1.34.0/mailpit-darwin-amd64.tar.gz",
                              "a497582d4e9f9a5d0eea84f8622530533dce0797cf8a4952bd7a59487e5d9c7c")
     rt.safe_extract(archive, WORK / "mailpit", "tar")
