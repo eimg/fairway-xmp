@@ -24,6 +24,14 @@ See the [release page](https://github.com/eimg/fairway-xmp/releases/tag/v0.2.1) 
 
 Version 0.2.1 fixes Windows command-line launchers and document-root path separators. It retains the 0.2.0 bundled tools, optional **PHP 8.6**, **PHP 8.5** as the default, and Light and Dark appearance modes. Stable desktop installations receive the update in app. Linux users rerun the installer. See the [release notes](docs/release-notes.md).
 
+### Intel Mac classroom build
+
+[Download Fairway XMP 0.2.1 for Intel Macs (.pkg)](https://github.com/eimg/fairway-xmp/releases/download/classroom-intel-0.2.1/fairway-xmp-0.2.1-macos-x86_64.pkg)
+
+This classroom edition runs on **macOS 15 on Intel** and includes **PHP 8.5.13 only**. The signed and notarized installer passed automated installation and runtime checks on an Intel Mac. Student testing was pending at publication. This is a one-off build with no planned updates.
+
+If you try it in class, include your Mac model, macOS version and the step that worked or failed. [Share feedback](https://github.com/eimg/fairway-xmp/issues/new) · [Build details, checksum and sources](https://github.com/eimg/fairway-xmp/releases/tag/classroom-intel-0.2.1)
+
 ## Linux terminal edition
 
 Download the Linux `.run` installer or `.tar.gz` archive from the table above. Linux requires x86_64 and glibc 2.35 or newer; Alpine/musl and ARM are not supported. No desktop, root access, distro packages, Docker or systemd service is required.
