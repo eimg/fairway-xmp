@@ -1,0 +1,78 @@
+name: Sign verified Intel classroom installer
+on: workflow_dispatch
+permissions:
+  contents: read
+  actions: read
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-15-intel
+    timeout-minutes: 110
+    env:
+      BUILD_COMMIT: 7893b007fb680bd31deeddcca23810f7f66550ac
+      BUILD_RUN: '48985720935'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 7893b007fb680bd31deeddcca23810f7f66550ac
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Require the tested source on main and verify exact CI artifact bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(uname -m)" = x86_64
+          python scripts/verify_signing_source.py --expected "$BUILD_COMMIT"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN" | jq -e --arg sha "$BUILD_COMMIT" '.head_sha == $sha and .conclusion == "success" and .path == ".github/workflows/intel-classroom.yml"'
+          mkdir -p artifacts
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16621933236/zip" > artifacts/verified.zip
+          echo '7a60a005afda9b42b74b527cf668e4f2ad2e3943f478dca1b11553872c71dba7  artifacts/verified.zip' | shasum -a 256 -c -
+          unzip -q artifacts/verified.zip -d artifacts
+          tar -xzf artifacts/intel-app.tar.gz
+          lipo 'src-tauri/target/release/bundle/macos/Fairway XMP.app/Contents/MacOS/fairway' -verify_arch x86_64
+      - name: Import temporary Apple signing credentials
+        env:
+          APPLE_CERTIFICATES_P12: ${{ secrets.APPLE_CERTIFICATES_P12 }}
+          APPLE_CERTIFICATES_PASSWORD: ${{ secrets.APPLE_CERTIFICATES_PASSWORD }}
+          APPLE_API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: bash scripts/import_apple_credentials.sh
+      - name: Sign, notarize and staple app and installer
+        env:
+          FAIRWAY_DEFER_RUNTIME_CHECKS: '1'
+          APPLE_SIGNING_IDENTITY: 'Developer ID Application: Ei Maung (4Q27NQ2UAF)'
+          APPLE_INSTALLER_IDENTITY: 'Developer ID Installer: Ei Maung (4Q27NQ2UAF)'
+        run: |
+          sh scripts/package_macos.sh
+          mv artifacts/fairway-xmp-0.2.1-macos-arm64.pkg artifacts/fairway-xmp-0.2.1-macos-x86_64.pkg
+      - name: Remove temporary credentials before executing bundled code
+        if: always()
+        run: bash scripts/cleanup_apple_credentials.sh
+      - name: Install and verify on the clean Intel runner
+        run: |
+          pkg=artifacts/fairway-xmp-0.2.1-macos-x86_64.pkg
+          signed='src-tauri/target/release/bundle/macos/Fairway XMP.app'
+          app='/Applications/Fairway XMP.app'
+          xcrun stapler validate "$pkg"
+          sudo installer -pkg "$pkg" -target /
+          diff -qr "$signed" "$app"
+          codesign --verify --deep --strict "$app"
+          xcrun stapler validate "$app"
+          spctl --assess --type execute --verbose=2 "$app"
+          python intel/verify-app.py "$app" "$BUILD_COMMIT"
+          python scripts/verify_macos_permissions.py "$app" --team-id 4Q27NQ2UAF
+          python scripts/check_signed_php.py "$app"
+          "$app/Contents/MacOS/fairway" --test-native-hosts-registration
+          "$app/Contents/MacOS/fairway" capabilities --json
+          "$app/Contents/MacOS/fairway" status --json
+          test "$("$app/Contents/MacOS/fairway" php -r 'echo PHP_VERSION;')" = 8.5.13
+      - uses: actions/upload-artifact@v6
+        with:
+          name: signed-intel-classroom-installer
+          path: artifacts/fairway-xmp-0.2.1-macos-x86_64.pkg
+          compression-level: 0
+          retention-days: 14
