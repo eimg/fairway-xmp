@@ -53,7 +53,7 @@ def main():
     source = output / 'main.swift'
     source.write_bytes((ROOT / 'packaging/macos/HostsHelper.swift').read_bytes())
     subprocess.run(['xcrun', 'swiftc', '-O', '-module-cache-path', str(output / 'module-cache'),
-                    '-target', 'arm64-apple-macos15.0',
+                    '-target', f'{os.uname().machine}-apple-macos15.0',
                     str(source), str(constants), str(ROOT / 'src-tauri/target/release/libfairway_core.a'),
                     *shlex.split(flags[-1]), '-o', str(tools / LABEL)], check=True, env=env)
     # Negative smoke checks stop before any service connection or hosts write.
