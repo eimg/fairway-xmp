@@ -101,6 +101,12 @@ function AppContent() {
   const [backendBusy, setBackendBusy] = useState<string | null>(null);
   const busy = backendBusy ?? localBusy;
   const databaseBusy = backendBusy === 'Working with database…';
+  const terminalDisabled = !terminalOpened && !!busy && !databaseBusy;
+  // Database requests and terminal_start share the backend operation lock.
+  // Navigate immediately, but only mount the first session if we're still here.
+  useEffect(() => {
+    if (view === 'terminal' && !busy && !terminalOpened) setTerminalOpened(true);
+  }, [view, busy, terminalOpened]);
   const [notice, setNoticeState] = useState<Notice>(null);
   const lastBackendError = useRef<string | null>(null);
   function setNotice(next: Notice) {
@@ -146,12 +152,12 @@ function AppContent() {
       if (!event.ctrlKey || event.altKey || event.metaKey || event.code !== 'Backquote') return;
       if (document.querySelector('[aria-modal="true"]')) return;
       event.preventDefault(); event.stopPropagation();
-      if (busy && !terminalOpened) return;
-      setTerminalOpened(true); setView('terminal'); setTerminalFocus(value => value + 1);
+      if (terminalDisabled) return;
+      setView('terminal'); setTerminalFocus(value => value + 1);
     };
     document.addEventListener('keydown', key, true);
     return () => document.removeEventListener('keydown', key, true);
-  }, [busy, terminalOpened]);
+  }, [terminalDisabled]);
 
   const refresh = useCallback(async () => {
     if (!canControl || operation.current) return;
@@ -274,7 +280,7 @@ function AppContent() {
 
   function open(target: string) {
     if (target === 'mail') { setView('mail'); return; }
-    if (target === 'terminal') { setTerminalOpened(true); setView('terminal'); setTerminalFocus(value => value + 1); return; }
+    if (target === 'terminal') { setView('terminal'); setTerminalFocus(value => value + 1); return; }
     void run('Opening…', () => invoke<void>('open_target', { target }));
   }
 
@@ -287,7 +293,7 @@ function AppContent() {
 
   function openSiteTerminal(site: Project, parent: boolean) {
     setTerminalLaunch({ key: crypto.randomUUID(), folder: `${parent ? 'site-parent' : 'site'}:${site.domain}`, label: `${site.name} · ${parent ? 'app folder' : 'web root'}` });
-    setTerminalOpened(true); setView('terminal'); setTerminalFocus(value => value + 1);
+    setView('terminal'); setTerminalFocus(value => value + 1);
   }
 
   function setHttps(project: Project, enabled: boolean) {
@@ -340,7 +346,7 @@ function AppContent() {
       <nav className="sidebar-nav" aria-label="Main navigation">
         <div className="nav-group" role="group" aria-label="Core">
           <button className={view === 'environment' ? 'nav-item active' : 'nav-item'} title={foldTitle('Environment')} onClick={() => setView('environment')}><Globe size={18} /><span className="nav-label">Environment</span></button>
-          <button className={view === 'terminal' ? 'nav-item active' : 'nav-item'} aria-label="Terminal" title="Terminal (Ctrl+`)" disabled={!!busy && !terminalOpened} onClick={() => open('terminal')}><Terminal size={18} /><span className="nav-label">Terminal</span></button>
+          <button className={view === 'terminal' ? 'nav-item active' : 'nav-item'} aria-label="Terminal" title="Terminal (Ctrl+`)" disabled={terminalDisabled} onClick={() => open('terminal')}><Terminal size={18} /><span className="nav-label">Terminal</span></button>
           <button className={view === 'logs' ? 'nav-item active' : 'nav-item'} title={foldTitle('Logs')} onClick={() => setView('logs')}><ScrollText size={18} /><span className="nav-label">Logs</span></button>
         </div>
         <div className="nav-group" role="group" aria-label="Tools">
@@ -376,6 +382,7 @@ function AppContent() {
           }); }}>Retry startup</button>{startup.dataDir && <button className="secondary" disabled={!!busy} onClick={() => open('data')}>Open data folder<FolderOpen size={15} /></button>}</div>
         </section>}
         {!startup?.blocking && <>
+        {view === 'terminal' && !terminalOpened && busy && <p role="status">Waiting to start terminal…</p>}
         {terminalOpened && <div hidden={view !== 'terminal'}><Suspense fallback={<p>Loading terminal…</p>}><RecoveryBoundary onError={maximized === 'terminal' ? restoreWorkspace : undefined} name="Terminal" reload><TerminalPage macos={data.os === 'macos'} active={view === 'terminal'} busy={!!busy} focusRequest={terminalFocus} launch={terminalLaunch} /></RecoveryBoundary></Suspense></div>}
         {dataBrowserAvailable && <Activity mode={view === 'data' ? 'visible' : 'hidden'}><RecoveryBoundary onError={maximized === 'data' ? restoreWorkspace : undefined} name="Data browser"><DataBrowser ready={data.services.some(service => service.id === 'mysql' && service.ready)} busy={!!busy && !databaseBusy} start={() => serviceAction('start', 'mysql')} open={open} /></RecoveryBoundary></Activity>}
 

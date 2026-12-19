@@ -48,7 +48,11 @@ test.beforeEach(async ({ page }) => {
         if (command === 'data_browser') {
           const request = args.request as { driver: string; path: string; op: string };
           requests.push(`${request.driver}:${request.op}`); document.documentElement.dataset.requests = JSON.stringify(requests);
-          if (request.driver === 'sqlite' && gate) await gate;
+          if (request.driver === 'sqlite' && gate) {
+            emit('fairway-operation-started', 'Working with database…');
+            await gate;
+            emit('fairway-operation-finished', null);
+          }
           const label = request.driver === 'sqlite' ? 'sqlite_kept' : 'mysql_rows';
           if (request.op === 'databases') return { databases: [request.driver === 'sqlite' ? request.path : 'mysql_school'] } as T;
           if (request.op === 'tables') return { tables: [{ name: label, kind: 'BASE TABLE' }] } as T;
@@ -61,6 +65,20 @@ test.beforeEach(async ({ page }) => {
   }, initial);
   await page.goto('http://127.0.0.1:1422/');
   await expect(page.getByRole('button', { name: 'Stop all', exact: true })).toBeVisible();
+});
+
+test('Terminal stays enabled during SQLite work and starts once the request finishes', async ({ page }) => {
+  await page.getByRole('button', { name: 'Browse Data', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'mysql_rows', exact: true })).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('test-hold-sqlite')));
+  await page.getByRole('button', { name: 'Open SQLite file…', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-requests', /sqlite:databases/);
+  const terminal = page.getByRole('button', { name: 'Terminal', exact: true });
+  await expect(terminal).toBeEnabled();
+  await terminal.click();
+  await expect(page.getByText('Waiting to start terminal…')).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('test-release-sqlite')));
+  await expect(page.locator('.xterm-rows')).toContainText('retained terminal session');
 });
 
 test('a ready transition during SQLite opening cannot publish a stale MySQL catalog', async ({ page }) => {
