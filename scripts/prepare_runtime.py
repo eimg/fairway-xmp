@@ -561,10 +561,13 @@ def verify(target):
     php = target / 'php/bin' / ('php' + suffix)
     ini = target / 'verify.ini'
     ini.write_text('')
+    # Oracle's fourth component is a package revision. mysqld reports only
+    # the server version, while downloads still require the exact locked build.
+    mysql_server = '.'.join(MANIFEST['mysql'].split('.')[:3])
     commands = [
         ([str(php), '-c', str(ini), str(target / 'composer.phar'), '--version'], f'Composer version {MANIFEST["composer"]} '),
         ([str(target / 'nginx/bin' / ('nginx' + suffix)), '-v'], f'nginx/{MANIFEST["nginx"]}'),
-        ([str(target / 'mysql/bin' / ('mysqld' + suffix)), '--no-defaults', '--version'], f'Ver {MANIFEST["mysql"]} '),
+        ([str(target / 'mysql/bin' / ('mysqld' + suffix)), '--no-defaults', '--version'], f'Ver {mysql_server} '),
     ]
     if 'mailpit' in MANIFEST:
         commands.append(([str(target / 'mailpit/bin' / ('mailpit' + suffix)), 'version', '--no-release-check'], f' v{MANIFEST["mailpit"]} '))

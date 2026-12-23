@@ -192,9 +192,10 @@ class ArchiveTests(unittest.TestCase):
                 return f'Composer version {runtime.MANIFEST["composer"]} bundled'
             if '-v' in command: return f'nginx/{runtime.MANIFEST["nginx"]}'
             if 'version' in command: return f'Mailpit v{runtime.MANIFEST["mailpit"]} bundled'
-            return f'mysqld Ver {runtime.MANIFEST["mysql"]} bundled'
+            return 'mysqld Ver 9.7.4 for Win64 on x86_64'
 
         with tempfile.TemporaryDirectory() as temporary, \
+                patch.dict(runtime.MANIFEST, mysql='9.7.4.1'), \
                 patch.object(runtime.platform, 'system', return_value='Windows'), \
                 patch.object(runtime.subprocess, 'check_output', side_effect=output), \
                 patch('sys.stdout', new=io.StringIO()):

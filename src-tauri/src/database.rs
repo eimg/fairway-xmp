@@ -23,7 +23,7 @@ pub fn runtime_family(layout: &Layout) -> Result<String> {
         .as_str()
         .ok_or("The bundled MySQL version is missing.")?;
     let parts: Vec<_> = version.split('.').collect();
-    if parts.len() != 3 || parts.iter().any(|part| part.parse::<u32>().is_err()) {
+    if !matches!(parts.len(), 3 | 4) || parts.iter().any(|part| part.parse::<u32>().is_err()) {
         return Err("The bundled MySQL version is invalid.".into());
     }
     Ok(format!("{}.{}", parts[0], parts[1]))
@@ -201,9 +201,10 @@ mod tests {
         fs::create_dir_all(&layout.runtime).unwrap();
         fs::write(
             layout.runtime.join("manifest.json"),
-            br#"{"mysql":"9.7.2"}"#,
+            br#"{"mysql":"9.7.4.1"}"#,
         )
         .unwrap();
+        assert_eq!(runtime_family(&layout).unwrap(), "9.7");
         fs::create_dir(layout.data.join("mysql/mysql")).unwrap();
         fs::write(layout.data.join("mysql/student.ibd"), "original lessons").unwrap();
         fs::write(layout.data.join("database-ready"), "8.4").unwrap();
