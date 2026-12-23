@@ -329,7 +329,7 @@
     "url": "https://files.phpmyadmin.net/phpMyAdmin/5.2.3/phpMyAdmin-5.2.3-all-languages.zip"
   },
   "vc-runtime": {
-    "sha256": "9c02c9ed120f671b900e6b9471d890e3b2414117a7e53f4ae2e855466fa2b7c9",
-    "url": "https://aka.ms/vc14/vc_redist.x64.exe"
+    "sha256": "7aca0477c32519e54d888102ecf02495c8c05f83d61858a73bf75958ddc29835",
+    "url": "https://download.visualstudio.microsoft.com/download/pr/c5d455ba-0384-409f-a5c4-c8faba4b0205/7ACA0477C32519E54D888102ECF02495C8C05F83D61858A73BF75958DDC29835/VC_redist.x64.exe"
   }
 }

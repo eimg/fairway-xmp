@@ -6,7 +6,7 @@ Past entries record released changes; they are not current development or releas
 
 - Update PHP to 8.2.37, 8.3.38, 8.4.29, 8.5.14 and 8.6.1. PHP 8.5 remains the default for websites, the CLI and Composer.
 - Update MySQL to 9.7.4.1 LTS, Nginx to 1.30.9, Composer to 2.11.4 and Mailpit to 1.35.1. Keep phpMyAdmin 5.2.3 and fnm 1.39.0.
-- Update the bundled macOS OpenSSL libraries to 3.5.10 and 4.1.1.
+- Update the bundled macOS OpenSSL libraries to 3.5.10 and 4.1.1. Pin the Windows Visual C++ redistributable to Microsoft’s versioned download for 14.52.37025.
 - Keep Terminal accessible during database requests and defer the first shell launch until the request finishes.
 
 ## 0.2.1 — 2026-11-22
