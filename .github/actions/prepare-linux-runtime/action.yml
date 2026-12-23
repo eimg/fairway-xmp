@@ -18,12 +18,11 @@ runs:
         deb-src [signed-by=/etc/apt/keyrings/fairway-postgresql.asc] https://apt-archive.postgresql.org/pub/repos/apt/ jammy-pgdg-archive main
         EOF
         sudo apt-get update
-        # Refresh liblzma through its development package and explicitly refresh
-        # MySQL's libudev dependency. Hosted images can retain obsolete versions
-        # whose exact sources have disappeared from the current Ubuntu indexes.
-        sudo apt-get install -y build-essential autoconf bison re2c pkg-config patchelf libxml2-dev libssl-dev libcurl4-openssl-dev libsqlite3-dev libpq-dev libldap2-dev libonig-dev libzip-dev libsodium-dev libicu-dev libpng-dev libjpeg-dev libwebp-dev libfreetype6-dev libpcre2-dev liblzma-dev zlib1g-dev libaio1 libnuma1 libncurses5 libudev1
+        # Refresh the runner's GCC, LZMA and udev libraries before bundling.
+        # Older builds can outlive their matching sources in Ubuntu indexes.
+        sudo apt-get -o APT::Get::Always-Include-Phased-Updates=true install -y libgcc-s1 libstdc++6 build-essential autoconf bison re2c pkg-config patchelf libxml2-dev libssl-dev libcurl4-openssl-dev libsqlite3-dev libpq-dev libldap2-dev libonig-dev libzip-dev libsodium-dev libicu-dev libpng-dev libjpeg-dev libwebp-dev libfreetype6-dev libpcre2-dev liblzma-dev zlib1g-dev libaio1 libnuma1 libncurses5 libudev1
         # Check these runner-sensitive libraries before the expensive PHP build.
-        for library in libpq5 liblzma5 libudev1; do
+        for library in libgcc-s1 libstdc++6 libpq5 liblzma5 libudev1; do
           library_source=$(dpkg-query -W -f='${source:Package}=${source:Version}' "$library")
           apt-get source --print-uris --only-source "$library_source"
         done
