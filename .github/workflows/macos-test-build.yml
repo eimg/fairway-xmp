@@ -42,7 +42,9 @@ permissions:
 jobs:
   build:
     if: inputs.standalone_only != true
-    runs-on: macos-15
+    runs-on: macos-26
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "15.0"
     timeout-minutes: 150
     outputs:
       version: ${{ steps.metadata.outputs.version }}
@@ -196,7 +198,7 @@ jobs:
   package:
     needs: build
     if: inputs.standalone_only != true
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 100
     steps:
       - uses: actions/checkout@v5
