@@ -12,3 +12,7 @@ Windows Authenticode signing remains deferred; desktop updater payloads retain t
 - Windows 10 22H2 or Windows 11, x64.
 - macOS 15 or later on Apple Silicon.
 - Linux x86_64 with glibc 2.35 or newer.
+
+## Verification
+
+Published from [candidate run 51416539507](https://github.com/eimg/fairway-xmp/actions/runs/51416539507), commit `bd8e7ca8966b1db244bdb44e97cf69b06fa0c0a0`. Installer lifecycle checks passed on all three platforms. Desktop updater checks passed on macOS and Windows. Linux updates remain manual.

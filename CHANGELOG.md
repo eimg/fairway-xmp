@@ -9,6 +9,8 @@ Past entries record released changes; they are not current development or releas
 - Update the bundled macOS OpenSSL libraries to 3.5.10 and 4.1.1. Pin the Windows Visual C++ redistributable to Microsoft’s versioned download for 14.52.37025.
 - Keep Terminal accessible during database requests and defer the first shell launch until the request finishes.
 
+Published from [candidate run 51416539507](https://github.com/eimg/fairway-xmp/actions/runs/51416539507), commit `bd8e7ca8966b1db244bdb44e97cf69b06fa0c0a0`. Installer lifecycle checks passed on all three platforms. Desktop updater checks passed on macOS and Windows. Linux updates remain manual.
+
 ## 0.2.1 — 2026-11-22
 
 - Fix Windows PHP, Composer and management launchers by converting canonical runtime paths to native DOS/UNC paths before CMD interprets them. Preserve literal exclamation marks and forward command exit status.
