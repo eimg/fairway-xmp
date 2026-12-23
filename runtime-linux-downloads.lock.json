@@ -8,12 +8,12 @@
     "url": "https://files.pythonhosted.org/packages/a3/c2/24167ea9858356b47a87a50d39908bfdb72ceeefe0041586e704e5376b3a/certifi-2026.7.22.tar.gz"
   },
   "composer": {
-    "sha256": "dd158c0afd41d15fac89e1b4e47b5d42911fe316c3687cd5edac98319b25d028",
-    "url": "https://getcomposer.org/download/2.11.2/composer.phar"
+    "sha256": "564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de",
+    "url": "https://getcomposer.org/download/2.11.4/composer.phar"
   },
   "composer-linux-source": {
-    "sha256": "378b8059f3ec29d04cf16a9ed279799fad02552dd9d4edc63643192572c9587d",
-    "url": "https://codeload.github.com/composer/composer/tar.gz/refs/tags/2.11.2"
+    "sha256": "76a8926911301caeed7c1083f4aa3a91d515c6669a64fb67e34e702274024fd0",
+    "url": "https://codeload.github.com/composer/composer/tar.gz/refs/tags/2.11.4"
   },
   "fnm-linux": {
     "sha256": "7807664f39d39fc518da1c35ba0181e4b3267603c4b1dedeb4b5fc6ae440a224",
@@ -24,52 +24,52 @@
     "url": "https://codeload.github.com/Schniz/fnm/tar.gz/refs/tags/v1.39.0"
   },
   "mailpit-linux": {
-    "sha256": "af236b42f171b1c74f0ac5ff444f44d36f2f2ecc0134f5a2f1d4e307e56a0d2c",
-    "url": "https://github.com/axllent/mailpit/releases/download/v1.34.0/mailpit-linux-amd64.tar.gz"
+    "sha256": "f4c0d62fcb32faa9747037990dc7667a255224055c9ed482511448fd85e94e20",
+    "url": "https://github.com/axllent/mailpit/releases/download/v1.35.1/mailpit-linux-amd64.tar.gz"
   },
   "mailpit-linux-arm64": {
-    "sha256": "179f3fe9642edb3a123edc613003e45641869c5b2728c2076c7bef1c3e09dd01",
-    "url": "https://github.com/axllent/mailpit/releases/download/v1.34.0/mailpit-linux-arm64.tar.gz"
+    "sha256": "50d1fbf5d9bb63c0eb283ec6061ae3bbe22ad37ec18115687303355514730874",
+    "url": "https://github.com/axllent/mailpit/releases/download/v1.35.1/mailpit-linux-arm64.tar.gz"
   },
   "mailpit-linux-source": {
-    "sha256": "82e31ccc0069685f8794ea0d781cbf147f717633d3bd0f442883ab36ee6308c3",
-    "url": "https://codeload.github.com/axllent/mailpit/tar.gz/refs/tags/v1.34.0"
+    "sha256": "f1670393c2d205772e4d80c2ded4e9b01815096e9c619dacae9709a772871ef0",
+    "url": "https://codeload.github.com/axllent/mailpit/tar.gz/refs/tags/v1.35.1"
   },
   "mysql-linux-aarch64": {
-    "sha256": "bd1035e35a1b2c39a9f5dd0447b2ad62a6acf809ac1a6fcaf854297b99b8ebfc",
-    "url": "https://cdn.mysql.com/Downloads/MySQL-9.7/mysql-9.7.4-linux-glibc2.28-aarch64.tar.xz"
+    "sha256": "4b0a499acb6bc7761ad507f92ea3b0e2d0e2872c23a284f9e8a8586911f9315a",
+    "url": "https://cdn.mysql.com/Downloads/MySQL-9.7/mysql-9.7.4.1-linux-glibc2.28-aarch64.tar.xz"
   },
   "mysql-linux-source": {
-    "sha256": "9188eb1abec42b8ab8bb69948492f06258dd27e6aabd13e2d4c6197dbcde75b2",
-    "url": "https://cdn.mysql.com/Downloads/MySQL-9.7/mysql-9.7.4.tar.gz"
+    "sha256": "7f399c598797c6fc0de9a97cbd68008150396ab32cb27f8bcb9746217371237f",
+    "url": "https://cdn.mysql.com/Downloads/MySQL-9.7/mysql-9.7.4.1.tar.gz"
   },
   "mysql-linux-x86_64": {
-    "sha256": "1b022d85e2901e85d6f4df5482a03b036b5b2cf55ad786c9a788f805c6687665",
-    "url": "https://cdn.mysql.com/Downloads/MySQL-9.7/mysql-9.7.4-linux-glibc2.28-x86_64-minimal.tar.xz"
+    "sha256": "ff0efe8e5eb17d9f1b59efcac34bb6037c98244e32d61624d1b4eb20f9ea676c",
+    "url": "https://cdn.mysql.com/Downloads/MySQL-9.7/mysql-9.7.4.1-linux-glibc2.28-x86_64-minimal.tar.xz"
   },
   "nginx-linux-source": {
-    "sha256": "2565b5c837050e958f70fb0f73c48e2bca4542ad349fd356f46fb0c72610bc6e",
-    "url": "https://nginx.org/download/nginx-1.30.7.tar.gz"
+    "sha256": "ac9d2bdee6da1f98e12eedf25775048dab2ca2253a4979f54f0402eaaf414039",
+    "url": "https://nginx.org/download/nginx-1.30.9.tar.gz"
   },
   "php-8.2-linux-source": {
-    "sha256": "df50a00d2b453096608bf2bd98a9fab9a3df8678a77b93011b65c3cfe9a018fa",
-    "url": "https://www.php.net/distributions/php-8.2.36.tar.xz"
+    "sha256": "aa378de49f461ec66f17e9f6ed6df755452744680fad67275df60e70b40c4263",
+    "url": "https://www.php.net/distributions/php-8.2.37.tar.xz"
   },
   "php-8.3-linux-source": {
-    "sha256": "0237af84478b7a7649d3964153f1b8653d622550b846f56d63062de683fb86bb",
-    "url": "https://www.php.net/distributions/php-8.3.37.tar.xz"
+    "sha256": "c66ae4a604629c44af9a702a60961053cbc989c3b1796c5d8f525a5a8f0ea415",
+    "url": "https://www.php.net/distributions/php-8.3.38.tar.xz"
   },
   "php-8.4-linux-source": {
-    "sha256": "0c8ec360e5dd8154f270b2fd50cd44ecc824e6ee39c85f911312b80d4daecd72",
-    "url": "https://www.php.net/distributions/php-8.4.28.tar.xz"
+    "sha256": "f9b561a9990affaf48d0bec376a6b8c15c3324db0eac178b2a90a31bd285db47",
+    "url": "https://www.php.net/distributions/php-8.4.29.tar.xz"
   },
   "php-8.6-linux-source": {
-    "sha256": "5f84beaa3d763aee1e4feed99bf54ec692c383b322e25626807b589238c3a087",
-    "url": "https://www.php.net/distributions/php-8.6.0.tar.xz"
+    "sha256": "0f10e14e6ba8727db99623ec63f71db63f7057bb64553b6da5b6332673cb95dd",
+    "url": "https://www.php.net/distributions/php-8.6.1.tar.xz"
   },
   "php-linux-source": {
-    "sha256": "607602acaf0c3061818e9916ec44a058e8b3d43959a83862b9cd3ec7bf5b785f",
-    "url": "https://www.php.net/distributions/php-8.5.13.tar.xz"
+    "sha256": "1aa2b57cb65747377cb76c54c21780b6fb5b1906af431f8e2812e5ab3435e17e",
+    "url": "https://www.php.net/distributions/php-8.5.14.tar.xz"
   },
   "phpmyadmin": {
     "sha256": "2d2e13c735366d318425c78e4ee2cc8fc648d77faba3ddea2cd516e43885733f",

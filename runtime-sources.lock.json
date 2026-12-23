@@ -1080,14 +1080,14 @@
   },
   {
     "name": "mysql@9.7",
-    "url": "https://cdn.mysql.com/Downloads/MySQL-9.7/mysql-9.7.4.tar.gz",
-    "sha256": "9188eb1abec42b8ab8bb69948492f06258dd27e6aabd13e2d4c6197dbcde75b2",
+    "url": "https://cdn.mysql.com/Downloads/MySQL-9.7/mysql-9.7.4.1.tar.gz",
+    "sha256": "7f399c598797c6fc0de9a97cbd68008150396ab32cb27f8bcb9746217371237f",
     "file": "mysql-9.7.tar.gz",
     "binary": {
       "key": "brew-mysql@9.7-arm64-sequoia",
-      "sha256": "ec5b069ad92df500c804fa1d6f210d64b2ed80731a4c82f54eae15bb79b0bc0b",
-      "url": "https://ghcr.io/v2/homebrew/core/mysql/9.7/blobs/sha256:ec5b069ad92df500c804fa1d6f210d64b2ed80731a4c82f54eae15bb79b0bc0b",
-      "version": "9.7.4"
+      "sha256": "8a4834f1fe1117fd8e8a02ab612daf3f23761c9ffc9dedc977a19f47ebd38d2e",
+      "url": "https://ghcr.io/v2/homebrew/core/mysql/9.7/blobs/sha256:8a4834f1fe1117fd8e8a02ab612daf3f23761c9ffc9dedc977a19f47ebd38d2e",
+      "version": "9.7.4.1"
     },
     "mirrors": []
   },
@@ -1158,30 +1158,30 @@
   },
   {
     "name": "openssl@3",
-    "url": "https://github.com/openssl/openssl/releases/download/openssl-3.5.9/openssl-3.5.9.tar.gz",
-    "sha256": "603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a",
+    "url": "https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz",
+    "sha256": "809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03",
     "file": "openssl-3.tar.gz",
     "binary": {
       "key": "brew-openssl@3-arm64-sequoia",
-      "sha256": "82b33ce156b289eaf95657b9ec16e8f49cb49c882cdeaeaf57e3e7d67fa85e25",
-      "url": "https://ghcr.io/v2/homebrew/core/openssl/3/blobs/sha256:82b33ce156b289eaf95657b9ec16e8f49cb49c882cdeaeaf57e3e7d67fa85e25",
-      "version": "3.5.9"
+      "sha256": "eb56ed4fdd3af6052b641db5185817375af1549d17ec94cdf081c95e680bfe68",
+      "url": "https://ghcr.io/v2/homebrew/core/openssl/3/blobs/sha256:eb56ed4fdd3af6052b641db5185817375af1549d17ec94cdf081c95e680bfe68",
+      "version": "3.5.10"
     },
     "mirrors": []
   },
   {
     "name": "openssl@4",
-    "url": "https://github.com/openssl/openssl/releases/download/openssl-4.1.0/openssl-4.1.0.tar.gz",
-    "sha256": "50c17baf54cb008f6ce42d50deb4b28050a1aad711636cabd4b241c7e90cc2fd",
+    "url": "https://github.com/openssl/openssl/releases/download/openssl-4.1.1/openssl-4.1.1.tar.gz",
+    "sha256": "cb6a1080edd2f71fd0cf785d57df479fe67998aa166151f407cb50e50db8fc62",
     "file": "openssl-4.tar.gz",
     "binary": {
       "key": "brew-openssl@4-arm64-sequoia",
-      "sha256": "6fcbad388ef13f6f9481e91676e2ec1b49f0a3dbd473e838297a3c8850283978",
-      "url": "https://ghcr.io/v2/homebrew/core/openssl/4/blobs/sha256:6fcbad388ef13f6f9481e91676e2ec1b49f0a3dbd473e838297a3c8850283978",
-      "version": "4.1.0"
+      "sha256": "5113ce59c9aa7434c1bc3fd30e0c6d8d37454e345d1dba5fbe2d0492a88fc8b9",
+      "url": "https://ghcr.io/v2/homebrew/core/openssl/4/blobs/sha256:5113ce59c9aa7434c1bc3fd30e0c6d8d37454e345d1dba5fbe2d0492a88fc8b9",
+      "version": "4.1.1"
     },
     "mirrors": [
-      "http://fresh-center.net/linux/misc/openssl-4.1.0.tar.gz"
+      "http://fresh-center.net/linux/misc/openssl-4.1.1.tar.gz"
     ]
   },
   {
@@ -1199,47 +1199,47 @@
   },
   {
     "name": "php@8.2",
-    "url": "https://www.php.net/distributions/php-8.2.36.tar.xz",
-    "sha256": "df50a00d2b453096608bf2bd98a9fab9a3df8678a77b93011b65c3cfe9a018fa",
+    "url": "https://www.php.net/distributions/php-8.2.37.tar.xz",
+    "sha256": "aa378de49f461ec66f17e9f6ed6df755452744680fad67275df60e70b40c4263",
     "file": "php-8.2.tar.xz",
     "binary": {
       "key": "brew-php@8.2-arm64-sequoia",
-      "sha256": "d7eeef75b8615daa2020ee9f16edc3a1a781ef09b45e8bf1d961d68456bf4e35",
-      "url": "https://ghcr.io/v2/homebrew/core/php/8.2/blobs/sha256:d7eeef75b8615daa2020ee9f16edc3a1a781ef09b45e8bf1d961d68456bf4e35",
-      "version": "8.2.36"
+      "sha256": "4ba3e751561281ecdf09fc268a18f0eae9c71a7a63209866765e5a17ce6f9b09",
+      "url": "https://ghcr.io/v2/homebrew/core/php/8.2/blobs/sha256:4ba3e751561281ecdf09fc268a18f0eae9c71a7a63209866765e5a17ce6f9b09",
+      "version": "8.2.37"
     },
     "mirrors": [
-      "https://ftp.osuosl.org/pub/php/php-8.2.36.tar.xz"
+      "https://ftp.osuosl.org/pub/php/php-8.2.37.tar.xz"
     ]
   },
   {
     "name": "php@8.3",
-    "url": "https://www.php.net/distributions/php-8.3.37.tar.xz",
-    "sha256": "0237af84478b7a7649d3964153f1b8653d622550b846f56d63062de683fb86bb",
+    "url": "https://www.php.net/distributions/php-8.3.38.tar.xz",
+    "sha256": "c66ae4a604629c44af9a702a60961053cbc989c3b1796c5d8f525a5a8f0ea415",
     "file": "php-8.3.tar.xz",
     "binary": {
       "key": "brew-php@8.3-arm64-sequoia",
-      "sha256": "1ae9d4a5af0dc4de3503097d9577c635d908c581beda9b15d3902ca519c9f67d",
-      "url": "https://ghcr.io/v2/homebrew/core/php/8.3/blobs/sha256:1ae9d4a5af0dc4de3503097d9577c635d908c581beda9b15d3902ca519c9f67d",
-      "version": "8.3.37"
+      "sha256": "bdeae0dac6a076c9655528fae344727902a6f1f95c7039b64a6667ee5d5e53f5",
+      "url": "https://ghcr.io/v2/homebrew/core/php/8.3/blobs/sha256:bdeae0dac6a076c9655528fae344727902a6f1f95c7039b64a6667ee5d5e53f5",
+      "version": "8.3.38"
     },
     "mirrors": [
-      "https://fossies.org/linux/www/php-8.3.37.tar.xz"
+      "https://fossies.org/linux/www/php-8.3.38.tar.xz"
     ]
   },
   {
     "name": "php@8.4",
-    "url": "https://www.php.net/distributions/php-8.4.28.tar.xz",
-    "sha256": "0c8ec360e5dd8154f270b2fd50cd44ecc824e6ee39c85f911312b80d4daecd72",
+    "url": "https://www.php.net/distributions/php-8.4.29.tar.xz",
+    "sha256": "f9b561a9990affaf48d0bec376a6b8c15c3324db0eac178b2a90a31bd285db47",
     "file": "php-8.4.tar.xz",
     "binary": {
       "key": "brew-php@8.4-arm64-sequoia",
-      "sha256": "8b31fe501116a173559f711fda77f7439aefae0c24a7d2ab8fd4157d312fb20f",
-      "url": "https://ghcr.io/v2/homebrew/core/php/8.4/blobs/sha256:8b31fe501116a173559f711fda77f7439aefae0c24a7d2ab8fd4157d312fb20f",
-      "version": "8.4.28"
+      "sha256": "25a9873c44a80fe2d10f4813f6c6012243ed7c8de482bf489aff008c4e5c33a4",
+      "url": "https://ghcr.io/v2/homebrew/core/php/8.4/blobs/sha256:25a9873c44a80fe2d10f4813f6c6012243ed7c8de482bf489aff008c4e5c33a4",
+      "version": "8.4.29"
     },
     "mirrors": [
-      "https://fossies.org/linux/www/php-8.4.28.tar.xz"
+      "https://fossies.org/linux/www/php-8.4.29.tar.xz"
     ]
   },
   {
@@ -1359,8 +1359,8 @@
   },
   {
     "name": "nginx",
-    "url": "https://nginx.org/download/nginx-1.30.7.tar.gz",
-    "sha256": "2565b5c837050e958f70fb0f73c48e2bca4542ad349fd356f46fb0c72610bc6e",
+    "url": "https://nginx.org/download/nginx-1.30.9.tar.gz",
+    "sha256": "ac9d2bdee6da1f98e12eedf25775048dab2ca2253a4979f54f0402eaaf414039",
     "file": "nginx.tar.gz"
   },
   {
@@ -1377,14 +1377,14 @@
   },
   {
     "name": "composer",
-    "url": "https://codeload.github.com/composer/composer/tar.gz/refs/tags/2.11.2",
-    "sha256": "378b8059f3ec29d04cf16a9ed279799fad02552dd9d4edc63643192572c9587d",
+    "url": "https://codeload.github.com/composer/composer/tar.gz/refs/tags/2.11.4",
+    "sha256": "76a8926911301caeed7c1083f4aa3a91d515c6669a64fb67e34e702274024fd0",
     "file": "composer.tar.gz"
   },
   {
     "name": "mailpit",
-    "url": "https://codeload.github.com/axllent/mailpit/tar.gz/refs/tags/v1.34.0",
-    "sha256": "82e31ccc0069685f8794ea0d781cbf147f717633d3bd0f442883ab36ee6308c3",
+    "url": "https://codeload.github.com/axllent/mailpit/tar.gz/refs/tags/v1.35.1",
+    "sha256": "f1670393c2d205772e4d80c2ded4e9b01815096e9c619dacae9709a772871ef0",
     "file": "mailpit.tar.gz"
   },
   {
@@ -1410,15 +1410,6 @@
     "revision": "64edb7bb59160252ff9c9ae7a89d80e5aa96e012",
     "binaryPackage": "freetype",
     "binaryVersion": "2.15.0"
-  },
-  {
-    "name": "windows-winlibs-libffi-7361cc377275",
-    "url": "https://codeload.github.com/winlibs/libffi/tar.gz/7361cc377275eb1c2d2e7ae0112d05fdb5ce6918",
-    "sha256": "399f9585234b0f78b1c9c3467b0aa1363e7ae4ce4464fa4df1e2423533e9986e",
-    "file": "windows-winlibs-libffi-7361cc377275.tar.gz",
-    "revision": "7361cc377275eb1c2d2e7ae0112d05fdb5ce6918",
-    "binaryPackage": "libffi",
-    "binaryVersion": "3.8.0-1"
   },
   {
     "name": "windows-winlibs-gettext-cd6fcaeffc49",
@@ -1457,49 +1448,13 @@
     "binaryVersion": "1.0.8-1"
   },
   {
-    "name": "windows-winlibs-curl-435982725792",
-    "url": "https://codeload.github.com/winlibs/curl/tar.gz/43598272579250d20c3587d018bda5a2d5222f92",
-    "sha256": "3714babe98e1c2297740e6eecdd317eae6076f9e92c0b9268103f875116d0cd0",
-    "file": "windows-winlibs-curl-435982725792.tar.gz",
-    "revision": "43598272579250d20c3587d018bda5a2d5222f92",
-    "binaryPackage": "libcurl",
-    "binaryVersion": "8.23.0-2"
-  },
-  {
     "name": "windows-winlibs-libssh2-7817741ff29d",
     "url": "https://codeload.github.com/winlibs/libssh2/tar.gz/7817741ff29d52165b0e8c157acbe4c0ec582117",
     "sha256": "c08c3b964e6a2dac55d55d8dfdd106194b269fdcdae0a5e55309439383123cec",
     "file": "windows-winlibs-libssh2-7817741ff29d.tar.gz",
     "revision": "7817741ff29d52165b0e8c157acbe4c0ec582117",
     "binaryPackage": "libssh2",
-    "binaryVersion": "1.11.1-10"
-  },
-  {
-    "name": "windows-winlibs-openssl-9629a2a59916",
-    "url": "https://codeload.github.com/winlibs/openssl/tar.gz/9629a2a59916ddf7101c5f1f026007586dd11e27",
-    "sha256": "3402069b536f22e6eccc0759fa975d4046844fbad0c1510f2e77d8274b216d0e",
-    "file": "windows-winlibs-openssl-9629a2a59916.tar.gz",
-    "revision": "9629a2a59916ddf7101c5f1f026007586dd11e27",
-    "binaryPackage": "openssl",
-    "binaryVersion": "3.5.9"
-  },
-  {
-    "name": "windows-facebook-zstd-f8745da6ff1a",
-    "url": "https://codeload.github.com/facebook/zstd/tar.gz/f8745da6ff1ad1e7bab384bd1f9d742439278e99",
-    "sha256": "4b0bd1f0cfb25e61b9103c35f27395530ff5b4c0d2513a00fd745849e85ea52c",
-    "file": "windows-facebook-zstd-f8745da6ff1a.tar.gz",
-    "revision": "f8745da6ff1ad1e7bab384bd1f9d742439278e99",
-    "binaryPackage": "libzstd",
-    "binaryVersion": "1.5.7"
-  },
-  {
-    "name": "windows-winlibs-nghttp2-50895b5f3ceb",
-    "url": "https://codeload.github.com/winlibs/nghttp2/tar.gz/50895b5f3cebeb2553a4e40a62561707a1a129e0",
-    "sha256": "b18755036852acd5b0cfcff34023894f8c1440c424076e48d18bf5fea8eefa93",
-    "file": "windows-winlibs-nghttp2-50895b5f3ceb.tar.gz",
-    "revision": "50895b5f3cebeb2553a4e40a62561707a1a129e0",
-    "binaryPackage": "nghttp2",
-    "binaryVersion": "1.70.0"
+    "binaryVersion": "1.11.1-13"
   },
   {
     "name": "windows-winlibs-enchant-247f2c2ce53c",
@@ -1508,16 +1463,7 @@
     "file": "windows-winlibs-enchant-247f2c2ce53c.tar.gz",
     "revision": "247f2c2ce53cdd5f7f6bf9b31552f3890229ac4b",
     "binaryPackage": "libenchant2",
-    "binaryVersion": "2.8.21-1"
-  },
-  {
-    "name": "windows-winlibs-libiconv-8f55a0aa6532",
-    "url": "https://codeload.github.com/winlibs/libiconv/tar.gz/8f55a0aa6532f30f947261d90e72b200f350a5df",
-    "sha256": "3d2aa028550a104ba513aa4b9e23f59994445cf31089de9a43eb2f791fb00230",
-    "file": "windows-winlibs-libiconv-8f55a0aa6532.tar.gz",
-    "revision": "8f55a0aa6532f30f947261d90e72b200f350a5df",
-    "binaryPackage": "libiconv",
-    "binaryVersion": "1.19"
+    "binaryVersion": "2.8.21-3"
   },
   {
     "name": "windows-winlibs-lmdb-337459047d55",
@@ -1527,15 +1473,6 @@
     "revision": "337459047d55fbf52e634bc26285195d06ac145d",
     "binaryPackage": "liblmdb",
     "binaryVersion": "0.9.35"
-  },
-  {
-    "name": "windows-winlibs-liblzma-4b9d0346008e",
-    "url": "https://codeload.github.com/winlibs/liblzma/tar.gz/4b9d0346008efc136ea6c407d9c23da47727fe3b",
-    "sha256": "bb103c2b2673d129843a2dfcbbf83c93c9618af57e6a1ecd6cd9475658776642",
-    "file": "windows-winlibs-liblzma-4b9d0346008e.tar.gz",
-    "revision": "4b9d0346008efc136ea6c407d9c23da47727fe3b",
-    "binaryPackage": "liblzma",
-    "binaryVersion": "5.8.4"
   },
   {
     "name": "windows-winlibs-oniguruma-fceeeffdb609",
@@ -1556,15 +1493,6 @@
     "binaryVersion": "1.6.59"
   },
   {
-    "name": "windows-winlibs-postgresql-391bd98ac39a",
-    "url": "https://codeload.github.com/winlibs/postgresql/tar.gz/391bd98ac39a3f4dbd7d8a3621ebaf82cd94280a",
-    "sha256": "466d1ddcd1bc878f7d1177fa37f6f0315ef35e952c6b42d7b869450e3e5ce6d3",
-    "file": "windows-winlibs-postgresql-391bd98ac39a.tar.gz",
-    "revision": "391bd98ac39a3f4dbd7d8a3621ebaf82cd94280a",
-    "binaryPackage": "libpq",
-    "binaryVersion": "16.15-4"
-  },
-  {
     "name": "windows-winlibs-qdbm-586aa477ff42",
     "url": "https://codeload.github.com/winlibs/qdbm/tar.gz/586aa477ff42f0d307dc26adada275642630b28f",
     "sha256": "075c750c014fa20927547b71c06d9ba37c4f359f486c435c73d760649ab4770f",
@@ -1580,7 +1508,7 @@
     "file": "windows-winlibs-cyrus-sasl-ac2695a6049f.tar.gz",
     "revision": "ac2695a6049f7079983a92ec7e21a81c35997d14",
     "binaryPackage": "libsasl",
-    "binaryVersion": "2.1.28-5"
+    "binaryVersion": "2.1.28-7"
   },
   {
     "name": "windows-winlibs-libsodium-1777bbc853d2",
@@ -1616,16 +1544,7 @@
     "file": "windows-winlibs-libxml2-c8797dc3b796.tar.gz",
     "revision": "c8797dc3b7964fabdb94d0b3176afb461afbd40b",
     "binaryPackage": "libxml2",
-    "binaryVersion": "2.11.9-8"
-  },
-  {
-    "name": "windows-winlibs-libxpm-51d6d2b642bf",
-    "url": "https://codeload.github.com/winlibs/libxpm/tar.gz/51d6d2b642bfa4ff6e6e169eb488e4da542790b7",
-    "sha256": "087deab13284520805e043b65e8e5672cffee72b03c6e185de2f23c5a5b17787",
-    "file": "windows-winlibs-libxpm-51d6d2b642bf.tar.gz",
-    "revision": "51d6d2b642bfa4ff6e6e169eb488e4da542790b7",
-    "binaryPackage": "libxpm",
-    "binaryVersion": "3.5.19-1"
+    "binaryVersion": "2.11.9-9"
   },
   {
     "name": "windows-winlibs-libxslt-9f399f8d223d",
@@ -1634,7 +1553,7 @@
     "file": "windows-winlibs-libxslt-9f399f8d223d.tar.gz",
     "revision": "9f399f8d223ddddeaeacd15285a2e993ec326c0f",
     "binaryPackage": "libxslt",
-    "binaryVersion": "1.1.43-2"
+    "binaryVersion": "1.1.43-3"
   },
   {
     "name": "windows-winlibs-mpir-428e153fb137",
@@ -1652,7 +1571,7 @@
     "file": "windows-winlibs-net-snmp-7662537b29b1.tar.gz",
     "revision": "7662537b29b1e278c65ab786ac4641cd6fb5b9d4",
     "binaryPackage": "net-snmp",
-    "binaryVersion": "5.9.4-4"
+    "binaryVersion": "5.9.4-7"
   },
   {
     "name": "windows-winlibs-wineditline-39ae4ff02a06",
@@ -1691,31 +1610,13 @@
     "binaryVersion": "1.0.8"
   },
   {
-    "name": "windows-winlibs-openssl-94c584bf1803",
-    "url": "https://codeload.github.com/winlibs/openssl/tar.gz/94c584bf1803667efc14e9d968547447b70b8592",
-    "sha256": "da9a4551fedc6e5c57aa6645422a945f967dc6a7157e9f31062d913c91fe7cec",
-    "file": "windows-winlibs-openssl-94c584bf1803.tar.gz",
-    "revision": "94c584bf1803667efc14e9d968547447b70b8592",
-    "binaryPackage": "openssl",
-    "binaryVersion": "3.0.22.pl2"
-  },
-  {
-    "name": "windows-winlibs-postgresql-d5ad10511c5f",
-    "url": "https://codeload.github.com/winlibs/postgresql/tar.gz/d5ad10511c5f83fe22a8060f902416c74a5ed409",
-    "sha256": "d1eddfb83c22f4f890a631355c8599a2ed52a373e4a956f18498fb49726a3367",
-    "file": "windows-winlibs-postgresql-d5ad10511c5f.tar.gz",
-    "revision": "d5ad10511c5f83fe22a8060f902416c74a5ed409",
-    "binaryPackage": "libpq",
-    "binaryVersion": "14.24-2"
-  },
-  {
     "name": "windows-winlibs-libxml2-b9ca51098499",
     "url": "https://codeload.github.com/winlibs/libxml2/tar.gz/b9ca51098499e5b4d47ed08778369b2f015fa8f3",
     "sha256": "f07d8843525f61e7602347b6c7381f945379a2963145718927ff460ce2355dce",
     "file": "windows-winlibs-libxml2-b9ca51098499.tar.gz",
     "revision": "b9ca51098499e5b4d47ed08778369b2f015fa8f3",
     "binaryPackage": "libxml2",
-    "binaryVersion": "2.10.4-9"
+    "binaryVersion": "2.10.4-10"
   },
   {
     "name": "windows-winlibs-net-snmp-106c51bea5ae",
@@ -1724,7 +1625,7 @@
     "file": "windows-winlibs-net-snmp-106c51bea5ae.tar.gz",
     "revision": "106c51bea5ae2efeb6e6659a5ebc610ffe0e3e89",
     "binaryPackage": "net-snmp",
-    "binaryVersion": "5.7.3-6"
+    "binaryVersion": "5.7.3-7"
   },
   {
     "name": "windows-winlibs-icu4c-c4b64c7513cd",
@@ -3544,32 +3445,32 @@
   },
   {
     "name": "php@8.5",
-    "url": "https://www.php.net/distributions/php-8.5.13.tar.xz",
-    "sha256": "607602acaf0c3061818e9916ec44a058e8b3d43959a83862b9cd3ec7bf5b785f",
+    "url": "https://www.php.net/distributions/php-8.5.14.tar.xz",
+    "sha256": "1aa2b57cb65747377cb76c54c21780b6fb5b1906af431f8e2812e5ab3435e17e",
     "file": "php-8.5.tar.xz",
     "binary": {
       "key": "brew-php@8.5-arm64-sequoia",
-      "sha256": "4559bba8b5d08f3e4912b6649e5878a2ab2bb1811b24f94ea585d40baf7d373b",
-      "url": "https://ghcr.io/v2/homebrew/core/php/8.5/blobs/sha256:4559bba8b5d08f3e4912b6649e5878a2ab2bb1811b24f94ea585d40baf7d373b",
-      "version": "8.5.13"
+      "sha256": "7c84f5aca5e4e43eeea2a33242603935e21e4ec621b45b1f2b1483cbc771ce08",
+      "url": "https://ghcr.io/v2/homebrew/core/php/8.5/blobs/sha256:7c84f5aca5e4e43eeea2a33242603935e21e4ec621b45b1f2b1483cbc771ce08",
+      "version": "8.5.14"
     },
     "mirrors": [
-      "https://fossies.org/linux/www/php-8.5.13.tar.xz"
+      "https://fossies.org/linux/www/php-8.5.14.tar.xz"
     ]
   },
   {
     "name": "php@8.6",
-    "url": "https://www.php.net/distributions/php-8.6.0.tar.xz",
-    "sha256": "5f84beaa3d763aee1e4feed99bf54ec692c383b322e25626807b589238c3a087",
+    "url": "https://www.php.net/distributions/php-8.6.1.tar.xz",
+    "sha256": "0f10e14e6ba8727db99623ec63f71db63f7057bb64553b6da5b6332673cb95dd",
     "file": "php-8.6.tar.xz",
     "binary": {
       "key": "brew-php@8.6-arm64-sequoia",
-      "sha256": "5f3146f2c36f3eb806c9f7f1340a3b9be6709db5cf6359633fb1d5476345d9ce",
-      "url": "https://ghcr.io/v2/homebrew/core/php/blobs/sha256:5f3146f2c36f3eb806c9f7f1340a3b9be6709db5cf6359633fb1d5476345d9ce",
-      "version": "8.6.0"
+      "sha256": "bc48df605a99999fdc2d52a317d6da3ed351e66322038f1114b5fdfaf9f564df",
+      "url": "https://ghcr.io/v2/homebrew/core/php/blobs/sha256:bc48df605a99999fdc2d52a317d6da3ed351e66322038f1114b5fdfaf9f564df",
+      "version": "8.6.1"
     },
     "mirrors": [
-      "https://fossies.org/linux/www/php-8.6.0.tar.xz"
+      "https://fossies.org/linux/www/php-8.6.1.tar.xz"
     ]
   },
   {
@@ -3579,7 +3480,7 @@
     "file": "windows-apache-httpd-4554c7436049.tar.gz",
     "revision": "4554c7436049b6a68bfee7fbae32fc5ced666355",
     "binaryPackage": "apache",
-    "binaryVersion": "2.4.71"
+    "binaryVersion": "2.4.71-1"
   },
   {
     "name": "windows-google-brotli-db24a98aed38",
@@ -3589,15 +3490,6 @@
     "revision": "db24a98aed38a16de78cc05ca15cdd8dc2a0d92d",
     "binaryPackage": "brotli",
     "binaryVersion": "1.2.1"
-  },
-  {
-    "name": "windows-winlibs-glib-3d33aa2203f1",
-    "url": "https://codeload.github.com/winlibs/glib/tar.gz/3d33aa2203f1686cb7ff8ff63c707855c019b5b1",
-    "sha256": "61234c11001b3bf8519b452253b7196866cd6f15ab51e58ce6167dd7cc92ea9a",
-    "file": "windows-winlibs-glib-3d33aa2203f1.tar.gz",
-    "revision": "3d33aa2203f1686cb7ff8ff63c707855c019b5b1",
-    "binaryPackage": "glib",
-    "binaryVersion": "2.90.1"
   },
   {
     "name": "windows-winlibs-zlib-cf7eb981cf4f",
@@ -3624,7 +3516,7 @@
     "file": "windows-winlibs-sqlite3-9652784a43e2.tar.gz",
     "revision": "9652784a43e2719e1ab71f3276b87e5be8a66696",
     "binaryPackage": "sqlite3",
-    "binaryVersion": "3.54.1"
+    "binaryVersion": "3.54.1-1"
   },
   {
     "name": "windows-winlibs-libzip-5cccb1bd6a8d",
@@ -3633,7 +3525,7 @@
     "file": "windows-winlibs-libzip-5cccb1bd6a8d.tar.gz",
     "revision": "5cccb1bd6a8dc1349e2bddceab771acc4ae635dd",
     "binaryPackage": "libzip",
-    "binaryVersion": "1.12.1"
+    "binaryVersion": "1.12.1-2"
   },
   {
     "name": "windows-winlibs-openldap-8aedbc7d067f",
@@ -3642,16 +3534,7 @@
     "file": "windows-winlibs-openldap-8aedbc7d067f.tar.gz",
     "revision": "8aedbc7d067fa0096395d540f396ac75cc032846",
     "binaryPackage": "openldap",
-    "binaryVersion": "2.7.2-1"
-  },
-  {
-    "name": "windows-winlibs-openssl-2eff43ade5de",
-    "url": "https://codeload.github.com/winlibs/openssl/tar.gz/2eff43ade5de21986e9f5f343bcd0367f2bf3120",
-    "sha256": "d3ff4568fb5db3e1af752d10334859aad5592be9e9b0c4e79d16f25de957102e",
-    "file": "windows-winlibs-openssl-2eff43ade5de.tar.gz",
-    "revision": "2eff43ade5de21986e9f5f343bcd0367f2bf3120",
-    "binaryPackage": "openssl",
-    "binaryVersion": "4.0.3"
+    "binaryVersion": "2.7.2-3"
   },
   {
     "name": "windows-winlibs-libheif-12a259a5882d",
@@ -3661,15 +3544,6 @@
     "revision": "12a259a5882dd99d45ec5fc77e296a3b620d1e2e",
     "binaryPackage": "libheif",
     "binaryVersion": "1.23.7"
-  },
-  {
-    "name": "windows-winlibs-libiconv-accac417318a",
-    "url": "https://codeload.github.com/winlibs/libiconv/tar.gz/accac417318a3eef7402685a268cab8037e62ba1",
-    "sha256": "431cc47e65488b929bdeb3688b773209eeb9dfd39584b4eb21fb39172398b839",
-    "file": "windows-winlibs-libiconv-accac417318a.tar.gz",
-    "revision": "accac417318a3eef7402685a268cab8037e62ba1",
-    "binaryPackage": "libiconv",
-    "binaryVersion": "1.19-1"
   },
   {
     "name": "windows-winlibs-libjxl-5a7da8344721",
@@ -3687,7 +3561,7 @@
     "file": "windows-winlibs-libtiff-d01a94be176f.tar.gz",
     "revision": "d01a94be176f5f6a87f7ee1c0b32e65416aa2b4d",
     "binaryPackage": "libtiff",
-    "binaryVersion": "4.7.2"
+    "binaryVersion": "4.7.2-2"
   },
   {
     "name": "windows-winlibs-libultrahdr-a8166d65171a",
@@ -3705,7 +3579,7 @@
     "file": "windows-winlibs-libxml2-2d78b376e52f.tar.gz",
     "revision": "2d78b376e52f3f14418f1df53b7fc3e3240e46e8",
     "binaryPackage": "libxml2",
-    "binaryVersion": "2.15.4"
+    "binaryVersion": "2.15.4-1"
   },
   {
     "name": "windows-winlibs-libxslt-c0076eaa6e0d",
@@ -3714,7 +3588,7 @@
     "file": "windows-winlibs-libxslt-c0076eaa6e0d.tar.gz",
     "revision": "c0076eaa6e0d1f99e01107e8db225a308eb1e543",
     "binaryPackage": "libxslt",
-    "binaryVersion": "1.1.45"
+    "binaryVersion": "1.1.45-1"
   },
   {
     "name": "windows-winlibs-net-snmp-b11c4fc82d71",
@@ -3723,6 +3597,129 @@
     "file": "windows-winlibs-net-snmp-b11c4fc82d71.tar.gz",
     "revision": "b11c4fc82d71bff9f03466c5a5a622b408ea6b04",
     "binaryPackage": "net-snmp",
-    "binaryVersion": "5.9.5.2-2"
+    "binaryVersion": "5.9.5.2-3"
+  },
+  {
+    "name": "mysql@9.7-resource-1",
+    "url": "https://raw.githubusercontent.com/Homebrew/homebrew-core/ef6dd5aebfcf2ae0044ccfa96be41f2a1c9a0c34/Patches/mysql/remove-boost-check.diff",
+    "sha256": "bbc1ab33918bd02a183951f3244c60bb53017274d53b22951118a51b9c29f8ea",
+    "file": "mysql-9.7-patch-1.patch"
+  },
+  {
+    "name": "windows-winlibs-glib-a7fcdb195694",
+    "url": "https://codeload.github.com/winlibs/glib/tar.gz/a7fcdb195694b7dd881430059945f790fdce7dc8",
+    "sha256": "27280c3215fc22d5b0788a047220e3e693c3066b057759a3c2e3e5686a0d0380",
+    "file": "windows-winlibs-glib-a7fcdb195694.tar.gz",
+    "revision": "a7fcdb195694b7dd881430059945f790fdce7dc8",
+    "binaryPackage": "glib",
+    "binaryVersion": "2.90.2-1"
+  },
+  {
+    "name": "windows-winlibs-libffi-34f0a85978a8",
+    "url": "https://codeload.github.com/winlibs/libffi/tar.gz/34f0a85978a8c7b2da404b8e7201d442f944ce23",
+    "sha256": "ef4f18e882be0a25c39c56b9728db94e092c7bbbab1583e767ab7b28a5bade45",
+    "file": "windows-winlibs-libffi-34f0a85978a8.tar.gz",
+    "revision": "34f0a85978a8c7b2da404b8e7201d442f944ce23",
+    "binaryPackage": "libffi",
+    "binaryVersion": "3.8.3"
+  },
+  {
+    "name": "windows-winlibs-curl-71b613fb0d19",
+    "url": "https://codeload.github.com/winlibs/curl/tar.gz/71b613fb0d19ae8f71c4bb1915cf48aadb2ad470",
+    "sha256": "f489eb7ac815114309706d38103dabfd29da93c6fb251be7ed16cfcb7128ea79",
+    "file": "windows-winlibs-curl-71b613fb0d19.tar.gz",
+    "revision": "71b613fb0d19ae8f71c4bb1915cf48aadb2ad470",
+    "binaryPackage": "libcurl",
+    "binaryVersion": "8.24.0-2"
+  },
+  {
+    "name": "windows-winlibs-openssl-558d278201ce",
+    "url": "https://codeload.github.com/winlibs/openssl/tar.gz/558d278201cefd25a0691a5de4772deb103ccf65",
+    "sha256": "8c719fb71fcf0cb8c0323856675c17ec66f4fbe2b1f6d8f05a5968a30b6542be",
+    "file": "windows-winlibs-openssl-558d278201ce.tar.gz",
+    "revision": "558d278201cefd25a0691a5de4772deb103ccf65",
+    "binaryPackage": "openssl",
+    "binaryVersion": "3.5.10"
+  },
+  {
+    "name": "windows-facebook-zstd-916e8e70b333",
+    "url": "https://codeload.github.com/facebook/zstd/tar.gz/916e8e70b33317d469a41ee837e47317807815c8",
+    "sha256": "c6fef18ad5398c2d09fdacc58955ba5e8a088494b876aad9d8bb4d7258ead641",
+    "file": "windows-facebook-zstd-916e8e70b333.tar.gz",
+    "revision": "916e8e70b33317d469a41ee837e47317807815c8",
+    "binaryPackage": "libzstd",
+    "binaryVersion": "1.6.0"
+  },
+  {
+    "name": "windows-winlibs-nghttp2-eb764d247703",
+    "url": "https://codeload.github.com/winlibs/nghttp2/tar.gz/eb764d2477037b11e7cc48806bcaabc0f0933be5",
+    "sha256": "fb8f946b414f5394593e751520d0047afacbde15169fcde0099271560fe370ed",
+    "file": "windows-winlibs-nghttp2-eb764d247703.tar.gz",
+    "revision": "eb764d2477037b11e7cc48806bcaabc0f0933be5",
+    "binaryPackage": "nghttp2",
+    "binaryVersion": "1.71.0"
+  },
+  {
+    "name": "windows-winlibs-libiconv-b2633f4be429",
+    "url": "https://codeload.github.com/winlibs/libiconv/tar.gz/b2633f4be429132608522c2d958eb47fef7b60ad",
+    "sha256": "ad6d4641256718aaee2ef14c3cc7eaab0e1c05bc5f65f88c583ac784f89c9d3b",
+    "file": "windows-winlibs-libiconv-b2633f4be429.tar.gz",
+    "revision": "b2633f4be429132608522c2d958eb47fef7b60ad",
+    "binaryPackage": "libiconv",
+    "binaryVersion": "1.19.1"
+  },
+  {
+    "name": "windows-winlibs-liblzma-b4ef0fdc6470",
+    "url": "https://codeload.github.com/winlibs/liblzma/tar.gz/b4ef0fdc6470582a1d1b063d536d80a4189fcc90",
+    "sha256": "eced11fd931d75d13b4b8f5cdb0fce71735008edda788d9b5377c210183bf987",
+    "file": "windows-winlibs-liblzma-b4ef0fdc6470.tar.gz",
+    "revision": "b4ef0fdc6470582a1d1b063d536d80a4189fcc90",
+    "binaryPackage": "liblzma",
+    "binaryVersion": "5.8.5"
+  },
+  {
+    "name": "windows-winlibs-postgresql-2789e51fad9d",
+    "url": "https://codeload.github.com/winlibs/postgresql/tar.gz/2789e51fad9d974b6eca23d62e1bdd2c01dbe3e5",
+    "sha256": "aa3f945a336067aefcdf10787ab941b5684262b694410f01b04edb3ea448385d",
+    "file": "windows-winlibs-postgresql-2789e51fad9d.tar.gz",
+    "revision": "2789e51fad9d974b6eca23d62e1bdd2c01dbe3e5",
+    "binaryPackage": "libpq",
+    "binaryVersion": "16.16-1"
+  },
+  {
+    "name": "windows-winlibs-libxpm-b761c5ab0d7f",
+    "url": "https://codeload.github.com/winlibs/libxpm/tar.gz/b761c5ab0d7fd55460845ba13d4240272d4b5c29",
+    "sha256": "e0fa015d3c29556983c0e5518ba70bfbac246de7ba2bf40c409f7590b6fd193d",
+    "file": "windows-winlibs-libxpm-b761c5ab0d7f.tar.gz",
+    "revision": "b761c5ab0d7fd55460845ba13d4240272d4b5c29",
+    "binaryPackage": "libxpm",
+    "binaryVersion": "3.5.20"
+  },
+  {
+    "name": "windows-winlibs-openssl-0fd753f50b39",
+    "url": "https://codeload.github.com/winlibs/openssl/tar.gz/0fd753f50b39b46ba5365eafc6115e1d999fd284",
+    "sha256": "d829a03a41cbe7ddbb13cdf6312d99c38f47d4bd8e228f4fcf10fd4cdaccf023",
+    "file": "windows-winlibs-openssl-0fd753f50b39.tar.gz",
+    "revision": "0fd753f50b39b46ba5365eafc6115e1d999fd284",
+    "binaryPackage": "openssl",
+    "binaryVersion": "3.0.22.pl3"
+  },
+  {
+    "name": "windows-winlibs-postgresql-ddc43fd95dba",
+    "url": "https://codeload.github.com/winlibs/postgresql/tar.gz/ddc43fd95dba8c0cfa641dc2375783d93e2d53f7",
+    "sha256": "fae15da9cec58cfba125fb61cf229393b4f49676c229518577c6c71bd9a5af7d",
+    "file": "windows-winlibs-postgresql-ddc43fd95dba.tar.gz",
+    "revision": "ddc43fd95dba8c0cfa641dc2375783d93e2d53f7",
+    "binaryPackage": "libpq",
+    "binaryVersion": "14.25"
+  },
+  {
+    "name": "windows-winlibs-openssl-aff942f18186",
+    "url": "https://codeload.github.com/winlibs/openssl/tar.gz/aff942f18186e3a230a399cf6f9db0aedc06d734",
+    "sha256": "fb1dd376007d7649a5c5628fc5f0f3144baad369cb961919a0f4ce46b14cc954",
+    "file": "windows-winlibs-openssl-aff942f18186.tar.gz",
+    "revision": "aff942f18186e3a230a399cf6f9db0aedc06d734",
+    "binaryPackage": "openssl",
+    "binaryVersion": "4.0.4"
   }
 ]

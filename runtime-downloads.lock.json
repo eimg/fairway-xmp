@@ -165,9 +165,9 @@
     "version": "1.10.0"
   },
   "brew-mysql@9.7-arm64-sequoia": {
-    "sha256": "ec5b069ad92df500c804fa1d6f210d64b2ed80731a4c82f54eae15bb79b0bc0b",
-    "url": "https://ghcr.io/v2/homebrew/core/mysql/9.7/blobs/sha256:ec5b069ad92df500c804fa1d6f210d64b2ed80731a4c82f54eae15bb79b0bc0b",
-    "version": "9.7.4"
+    "sha256": "8a4834f1fe1117fd8e8a02ab612daf3f23761c9ffc9dedc977a19f47ebd38d2e",
+    "url": "https://ghcr.io/v2/homebrew/core/mysql/9.7/blobs/sha256:8a4834f1fe1117fd8e8a02ab612daf3f23761c9ffc9dedc977a19f47ebd38d2e",
+    "version": "9.7.4.1"
   },
   "brew-net-snmp-arm64-sequoia": {
     "sha256": "d3fe01e57a8647bde0f85fb29e6584dd2bb5468e732583317e69532990844918",
@@ -185,14 +185,14 @@
     "version": "2.7.1"
   },
   "brew-openssl@3-arm64-sequoia": {
-    "sha256": "82b33ce156b289eaf95657b9ec16e8f49cb49c882cdeaeaf57e3e7d67fa85e25",
-    "url": "https://ghcr.io/v2/homebrew/core/openssl/3/blobs/sha256:82b33ce156b289eaf95657b9ec16e8f49cb49c882cdeaeaf57e3e7d67fa85e25",
-    "version": "3.5.9"
+    "sha256": "eb56ed4fdd3af6052b641db5185817375af1549d17ec94cdf081c95e680bfe68",
+    "url": "https://ghcr.io/v2/homebrew/core/openssl/3/blobs/sha256:eb56ed4fdd3af6052b641db5185817375af1549d17ec94cdf081c95e680bfe68",
+    "version": "3.5.10"
   },
   "brew-openssl@4-arm64-sequoia": {
-    "sha256": "6fcbad388ef13f6f9481e91676e2ec1b49f0a3dbd473e838297a3c8850283978",
-    "url": "https://ghcr.io/v2/homebrew/core/openssl/4/blobs/sha256:6fcbad388ef13f6f9481e91676e2ec1b49f0a3dbd473e838297a3c8850283978",
-    "version": "4.1.0"
+    "sha256": "5113ce59c9aa7434c1bc3fd30e0c6d8d37454e345d1dba5fbe2d0492a88fc8b9",
+    "url": "https://ghcr.io/v2/homebrew/core/openssl/4/blobs/sha256:5113ce59c9aa7434c1bc3fd30e0c6d8d37454e345d1dba5fbe2d0492a88fc8b9",
+    "version": "4.1.1"
   },
   "brew-pcre2-arm64-sequoia": {
     "sha256": "0ec47d18c50f5770db2b3f07b5b85644284cc6ee8e07e23b11d2727e95932b77",
@@ -200,29 +200,29 @@
     "version": "10.49"
   },
   "brew-php@8.2-arm64-sequoia": {
-    "sha256": "d7eeef75b8615daa2020ee9f16edc3a1a781ef09b45e8bf1d961d68456bf4e35",
-    "url": "https://ghcr.io/v2/homebrew/core/php/8.2/blobs/sha256:d7eeef75b8615daa2020ee9f16edc3a1a781ef09b45e8bf1d961d68456bf4e35",
-    "version": "8.2.36"
+    "sha256": "4ba3e751561281ecdf09fc268a18f0eae9c71a7a63209866765e5a17ce6f9b09",
+    "url": "https://ghcr.io/v2/homebrew/core/php/8.2/blobs/sha256:4ba3e751561281ecdf09fc268a18f0eae9c71a7a63209866765e5a17ce6f9b09",
+    "version": "8.2.37"
   },
   "brew-php@8.3-arm64-sequoia": {
-    "sha256": "1ae9d4a5af0dc4de3503097d9577c635d908c581beda9b15d3902ca519c9f67d",
-    "url": "https://ghcr.io/v2/homebrew/core/php/8.3/blobs/sha256:1ae9d4a5af0dc4de3503097d9577c635d908c581beda9b15d3902ca519c9f67d",
-    "version": "8.3.37"
+    "sha256": "bdeae0dac6a076c9655528fae344727902a6f1f95c7039b64a6667ee5d5e53f5",
+    "url": "https://ghcr.io/v2/homebrew/core/php/8.3/blobs/sha256:bdeae0dac6a076c9655528fae344727902a6f1f95c7039b64a6667ee5d5e53f5",
+    "version": "8.3.38"
   },
   "brew-php@8.4-arm64-sequoia": {
-    "sha256": "8b31fe501116a173559f711fda77f7439aefae0c24a7d2ab8fd4157d312fb20f",
-    "url": "https://ghcr.io/v2/homebrew/core/php/8.4/blobs/sha256:8b31fe501116a173559f711fda77f7439aefae0c24a7d2ab8fd4157d312fb20f",
-    "version": "8.4.28"
+    "sha256": "25a9873c44a80fe2d10f4813f6c6012243ed7c8de482bf489aff008c4e5c33a4",
+    "url": "https://ghcr.io/v2/homebrew/core/php/8.4/blobs/sha256:25a9873c44a80fe2d10f4813f6c6012243ed7c8de482bf489aff008c4e5c33a4",
+    "version": "8.4.29"
   },
   "brew-php@8.5-arm64-sequoia": {
-    "sha256": "4559bba8b5d08f3e4912b6649e5878a2ab2bb1811b24f94ea585d40baf7d373b",
-    "url": "https://ghcr.io/v2/homebrew/core/php/8.5/blobs/sha256:4559bba8b5d08f3e4912b6649e5878a2ab2bb1811b24f94ea585d40baf7d373b",
-    "version": "8.5.13"
+    "sha256": "7c84f5aca5e4e43eeea2a33242603935e21e4ec621b45b1f2b1483cbc771ce08",
+    "url": "https://ghcr.io/v2/homebrew/core/php/8.5/blobs/sha256:7c84f5aca5e4e43eeea2a33242603935e21e4ec621b45b1f2b1483cbc771ce08",
+    "version": "8.5.14"
   },
   "brew-php@8.6-arm64-sequoia": {
-    "sha256": "5f3146f2c36f3eb806c9f7f1340a3b9be6709db5cf6359633fb1d5476345d9ce",
-    "url": "https://ghcr.io/v2/homebrew/core/php/blobs/sha256:5f3146f2c36f3eb806c9f7f1340a3b9be6709db5cf6359633fb1d5476345d9ce",
-    "version": "8.6.0"
+    "sha256": "bc48df605a99999fdc2d52a317d6da3ed351e66322038f1114b5fdfaf9f564df",
+    "url": "https://ghcr.io/v2/homebrew/core/php/blobs/sha256:bc48df605a99999fdc2d52a317d6da3ed351e66322038f1114b5fdfaf9f564df",
+    "version": "8.6.1"
   },
   "brew-protobuf-arm64-sequoia": {
     "sha256": "153d9b9b322fc8c54fe66dbaf2c8fe382294ee6a8fba35fd4c090dd61de3d77a",
@@ -269,8 +269,8 @@
     "url": "https://files.pythonhosted.org/packages/0b/a7/71ac2cff56fec219ed242bb11b8efb69fcc4bec75db06fb7bfe35de520e6/certifi-2026.7.22-py3-none-any.whl"
   },
   "composer": {
-    "sha256": "dd158c0afd41d15fac89e1b4e47b5d42911fe316c3687cd5edac98319b25d028",
-    "url": "https://getcomposer.org/download/2.11.2/composer.phar"
+    "sha256": "564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de",
+    "url": "https://getcomposer.org/download/2.11.4/composer.phar"
   },
   "fnm-macos": {
     "sha256": "f046483e85c53b3278efe49a3620c8680f22efa58a8dabfd03eafc6b59b31a25",
@@ -285,44 +285,44 @@
     "url": "https://github.com/Schniz/fnm/releases/download/v1.39.0/fnm-windows.zip"
   },
   "mailpit-macos": {
-    "sha256": "32933e0bd17e9738f19ab2eb5ec4d50e183448c9f29ba97e762d418a0f72e854",
-    "url": "https://github.com/axllent/mailpit/releases/download/v1.34.0/mailpit-darwin-arm64.tar.gz"
+    "sha256": "b4a10f859ceaef30f19aa320571a4ea0c885d127e67dcede2bb4da66dd15443a",
+    "url": "https://github.com/axllent/mailpit/releases/download/v1.35.1/mailpit-darwin-arm64.tar.gz"
   },
   "mailpit-windows": {
-    "sha256": "8f080d41374bf22686606374a0a483c8563c1bf29ae078179792392ff8c911d7",
-    "url": "https://github.com/axllent/mailpit/releases/download/v1.34.0/mailpit-windows-amd64.zip"
+    "sha256": "9d2c3cff5066130b4ec441a6d4e8bc53bc291ad9eaaab640ae120f912d708d27",
+    "url": "https://github.com/axllent/mailpit/releases/download/v1.35.1/mailpit-windows-amd64.zip"
   },
   "mysql-windows": {
-    "sha256": "641bdaf01004927194c561b956f14f915a3166c9b0f9b1b5464ae63152bf4b96",
-    "url": "https://cdn.mysql.com/Downloads/MySQL-9.7/mysql-9.7.4-winx64.zip"
+    "sha256": "1989c9a63674c01b0851523f6eaf21f1f4e233e678858423b5b9b6a24420b546",
+    "url": "https://cdn.mysql.com/Downloads/MySQL-9.7/mysql-9.7.4.1-winx64.zip"
   },
   "nginx-macos-source": {
-    "sha256": "2565b5c837050e958f70fb0f73c48e2bca4542ad349fd356f46fb0c72610bc6e",
-    "url": "https://nginx.org/download/nginx-1.30.7.tar.gz"
+    "sha256": "ac9d2bdee6da1f98e12eedf25775048dab2ca2253a4979f54f0402eaaf414039",
+    "url": "https://nginx.org/download/nginx-1.30.9.tar.gz"
   },
   "nginx-windows": {
-    "sha256": "204bb1685b777d7124e9afba2a1dc51edb0eccdfb366262186eb55803a382e02",
-    "url": "https://nginx.org/download/nginx-1.30.7.zip"
+    "sha256": "db2abd0f1a9fcee92a07ecaeb929a721fe40efe1171ea8cecb3317297791559a",
+    "url": "https://nginx.org/download/nginx-1.30.9.zip"
   },
   "php-8.2-windows": {
-    "sha256": "0b541b7e9db3c55b9324f3f1f30f084a340657d1b57ca4f7a3acaca6b2e8a799",
-    "url": "https://downloads.php.net/~windows/releases/php-8.2.36-nts-Win32-vs16-x64.zip"
+    "sha256": "bd1a97d7330c7d4561a20cd632b8b52241570d63e191015451549062f724d4e7",
+    "url": "https://downloads.php.net/~windows/releases/php-8.2.37-nts-Win32-vs16-x64.zip"
   },
   "php-8.3-windows": {
-    "sha256": "38808a798485e1c0938dfcce7e942131415fc6c7834f83a5a85a4c4edb5539d6",
-    "url": "https://downloads.php.net/~windows/releases/php-8.3.37-nts-Win32-vs16-x64.zip"
+    "sha256": "609140c75d5a7af995ab350be3f5a0013940b9c36bfb5d7396ce11c94a50ca03",
+    "url": "https://downloads.php.net/~windows/releases/php-8.3.38-nts-Win32-vs16-x64.zip"
   },
   "php-8.4-windows": {
-    "sha256": "c1f9280588b7b6ad7b518969022f0b0175f106fab9d0639ad0e4ce7cd47ac1ed",
-    "url": "https://downloads.php.net/~windows/releases/php-8.4.28-nts-Win32-vs17-x64.zip"
+    "sha256": "ed349675f2a8d34dd19867285465ee594e24157c4969c1fe7538366892f0eaa6",
+    "url": "https://downloads.php.net/~windows/releases/php-8.4.29-nts-Win32-vs17-x64.zip"
   },
   "php-8.6-windows": {
-    "sha256": "d4783fffe1f4ab072600daff1622a7a2df936957a787a338c59e3dbd4d846d98",
-    "url": "https://downloads.php.net/~windows/releases/php-8.6.0-nts-Win32-vs18-x64.zip"
+    "sha256": "48dc7691fd204713785e348f1556abf799524ef53694d5b237de388342dbe397",
+    "url": "https://downloads.php.net/~windows/releases/php-8.6.1-nts-Win32-vs18-x64.zip"
   },
   "php-windows": {
-    "sha256": "4ae6c72bc0ca4f6b8f3e9b107874bae0135699f3aabe6c26a1f6103d040eea97",
-    "url": "https://downloads.php.net/~windows/releases/php-8.5.13-nts-Win32-vs17-x64.zip"
+    "sha256": "4cebe0d74f4945e2713062466d5d7cd32c50868ea38bc5606fe95360d582d8ae",
+    "url": "https://downloads.php.net/~windows/releases/php-8.5.14-nts-Win32-vs17-x64.zip"
   },
   "phpmyadmin": {
     "sha256": "2d2e13c735366d318425c78e4ee2cc8fc648d77faba3ddea2cd516e43885733f",
