@@ -726,19 +726,6 @@
     ]
   },
   {
-    "name": "icu4c@78",
-    "url": "https://github.com/unicode-org/icu/releases/download/release-78.3/icu4c-78.3-sources.tgz",
-    "sha256": "3a2e7a47604ba702f345878308e6fefeca612ee895cf4a5f222e7955fabfe0c0",
-    "file": "icu4c-78.tgz",
-    "binary": {
-      "key": "brew-icu4c@78-arm64-sequoia",
-      "sha256": "d1206febbce23e5014f51b631afd7129b2a247ee18a9f97226cd5889e66c1686",
-      "url": "https://ghcr.io/v2/homebrew/core/icu4c/78/blobs/sha256:d1206febbce23e5014f51b631afd7129b2a247ee18a9f97226cd5889e66c1686",
-      "version": "78.3"
-    },
-    "mirrors": []
-  },
-  {
     "name": "jpeg-turbo",
     "url": "https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.2.0/libjpeg-turbo-3.2.0.tar.gz",
     "sha256": "6f30092cef9fb839779646608f4ee14ae3cbac989c47fa05e841b0841f09878e",
