@@ -225,9 +225,9 @@
     "version": "8.6.1"
   },
   "brew-protobuf-arm64-sequoia": {
-    "sha256": "153d9b9b322fc8c54fe66dbaf2c8fe382294ee6a8fba35fd4c090dd61de3d77a",
-    "url": "https://ghcr.io/v2/homebrew/core/protobuf/blobs/sha256:153d9b9b322fc8c54fe66dbaf2c8fe382294ee6a8fba35fd4c090dd61de3d77a",
-    "version": "36.2"
+    "sha256": "4bf61778f460509b74ef61dbe7378497cdedb28f5005a695a7687361621e6e54",
+    "url": "https://ghcr.io/v2/homebrew/core/protobuf/blobs/sha256:4bf61778f460509b74ef61dbe7378497cdedb28f5005a695a7687361621e6e54",
+    "version": "37.0"
   },
   "brew-sqlite-arm64-sequoia": {
     "sha256": "38bdb30f8e13a07cdcd86233de9ab4d8db29f2b81cb08c15c202ecea6835ab2f",

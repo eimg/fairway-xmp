@@ -1244,14 +1244,14 @@
   },
   {
     "name": "protobuf",
-    "url": "https://github.com/protocolbuffers/protobuf/releases/download/v36.2/protobuf-36.2.tar.gz",
-    "sha256": "3d9642a662d10e68ebae5e53f14dcce5105684212d5078f8e0d47d1ab3ae6b64",
+    "url": "https://github.com/protocolbuffers/protobuf/releases/download/v37.0/protobuf-37.0.tar.gz",
+    "sha256": "d754516f16e6b7ebe8a7bb7584e58660732cfff9e26a06d559153d72ed52467d",
     "file": "protobuf.tar.gz",
     "binary": {
       "key": "brew-protobuf-arm64-sequoia",
-      "sha256": "153d9b9b322fc8c54fe66dbaf2c8fe382294ee6a8fba35fd4c090dd61de3d77a",
-      "url": "https://ghcr.io/v2/homebrew/core/protobuf/blobs/sha256:153d9b9b322fc8c54fe66dbaf2c8fe382294ee6a8fba35fd4c090dd61de3d77a",
-      "version": "36.2"
+      "sha256": "4bf61778f460509b74ef61dbe7378497cdedb28f5005a695a7687361621e6e54",
+      "url": "https://ghcr.io/v2/homebrew/core/protobuf/blobs/sha256:4bf61778f460509b74ef61dbe7378497cdedb28f5005a695a7687361621e6e54",
+      "version": "37.0"
     },
     "mirrors": []
   },
