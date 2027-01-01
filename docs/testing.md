@@ -45,7 +45,7 @@ Database engine upgrade fixtures and installed-lifecycle baselines remain automa
 
 Add a UI test only for a distinct, consequential frontend failure that lower-level tests and visual review cannot reliably catch. Prefer extending an existing check or testing logic below the browser. New features and cosmetic changes do not automatically need new UI tests. Detailed validation, exact values, cancellation, rollback and process safety belong in unit and native integration tests.
 
-`npm run test:ui` runs five browser journeys in Chromium: production preview isolation, stale database-response rejection, failed-workspace recovery without replacing a sibling terminal, explicit recovery from a failed lazy chunk, and the production mail CSP/sandbox boundary. Only mail isolation and lazy-chunk recovery repeat in WebKit, for seven browser executions. Both engines use one normal desktop size; there is no automated minimum-size matrix or screenshot tour.
+`npm run test:ui` runs seven browser journeys in Chromium covering production preview isolation, page and SQL draft retention, terminal availability during database work, stale database-response rejection, failed-workspace recovery without replacing a sibling terminal, explicit recovery from a failed lazy chunk, and the production mail CSP/sandbox boundary. Only mail isolation and lazy-chunk recovery repeat in WebKit, for nine browser executions. Both engines use one normal desktop size; there is no automated minimum-size matrix or screenshot tour.
 
 `npm run dev` is a disabled browser preview. `npm run dev:ui` enables an explicitly labeled in-memory backend for service/error/update scenarios; no native files, services or settings are changed.
 

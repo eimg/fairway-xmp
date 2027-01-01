@@ -23,7 +23,17 @@ export function resetData() {
 }
 resetData();
 export function cancelData(id: string) { jobs.get(id)?.(); }
-export async function databaseRequest(id: string, r: Record<string, unknown>) {
+export async function databaseRequest(id: string, r: Record<string, unknown>): Promise<unknown> {
+  if (r.op === 'browse') {
+    const call = (op: string, extra = {}) => databaseRequest(id, { ...r, op, ...extra });
+    const { databases } = await call('databases') as { databases: string[] };
+    const database = databases.includes(String(r.database)) ? String(r.database) : databases[0];
+    const tables = database ? (await call('tables', { database }) as {tables: {name: string; kind: string}[]}).tables : [];
+    const table = tables.find((t: {name: string}) => t.name === r.table)?.name ?? tables[0]?.name ?? '';
+    return { databases, database: database ?? '', tables, table, ...(table ? {
+      page: await call('rows', { database, table }), structure: await call('structure', { database, table }),
+    } : {}) };
+  }
   await new Promise<void>((resolve, reject) => {
     const timer = window.setTimeout(() => { jobs.delete(id); resolve(); }, String(r.sql ?? '').toLowerCase().includes('sleep(') ? 15000 : 60);
     jobs.set(id, () => { clearTimeout(timer); jobs.delete(id); reject(new Error('Database request canceled or timed out. Completed SQL statements are not undone; refresh to check the current data.')); });

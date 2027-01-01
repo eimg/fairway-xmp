@@ -11,7 +11,10 @@ def generate(manifest, directories, repo, notes, published_at=None):
     version = manifest['version']
     version_key(version)
     if repo != 'eimg/fairway-xmp': raise ValueError('Unexpected release repository')
-    if manifest.get('signing') != {'macos-arm64': 'apple-notarized', 'windows-x64': 'updater-only', 'linux-x86_64': 'unsigned'}:
+    if manifest.get('signing') not in [
+        {'macos-arm64': 'apple-notarized', 'windows-x64': windows, 'linux-x86_64': 'unsigned'}
+        for windows in ('updater-only', 'authenticode')
+    ]:
         raise ValueError('Missing expected release signing policy')
     platforms = {}
     for target, platform in [('macos-arm64', 'darwin-aarch64'), ('windows-x64', 'windows-x86_64')]:

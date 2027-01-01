@@ -38,11 +38,12 @@ Use `--refresh-lock` only when deliberately updating runtime sources; review and
 
 Mac distribution builds sign all Mach-O code, notarize/staple the app, then create and separately sign/notarize/staple the installer. Only PHP interpreters receive the PCRE JIT entitlement. Bundled libraries and application executables keep their normal entitlements. Signed PHP checks exercise regex JIT, PostgreSQL clients and Composer in every bundled version.
 
-Windows installers currently lack Authenticode signing. Desktop updater payloads are separately signed with the public key in `packaging/updater.pub`; these signatures are required independently of platform distribution signatures. Linux updates are manual.
+Windows publisher signing is optional. To enable it for signed builds, set the repository variable `WINDOWS_SIGNING_THUMBPRINT` to the 40-digit certificate thumbprint and supply both PFX secrets below. The packaging runner signs and verifies the timestamp and publisher on the final installer before updater signing. If the variable is unset, signed builds use updater signing alone. A configured publisher that fails verification stops packaging. Desktop updater payloads are separately signed with the public key in `packaging/updater.pub`; these signatures are required independently of platform distribution signatures. Linux updates are manual.
 
 | Credential | Purpose |
 | --- | --- |
 | `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Version-bound desktop update signatures |
+| `WINDOWS_PFX_BASE64`, `WINDOWS_PFX_PASSWORD` | Optional Windows publisher certificate and password |
 | `APPLE_CERTIFICATES_P12`, `APPLE_CERTIFICATES_PASSWORD` | Release application/installer identities |
 | `APPLE_API_PRIVATE_KEY`, `APPLE_API_KEY`, `APPLE_API_ISSUER` | Apple notarization |
 

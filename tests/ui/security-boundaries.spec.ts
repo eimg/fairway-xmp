@@ -22,6 +22,7 @@ test.beforeEach(async ({ page }) => {
         <p>Readable email</p><img alt="CID image" src="cid:sample%40fairway.test">
         <script>parent.postMessage({type:'fairway-mail-preview',action:'open',url:'https://blocked.invalid/script'},'*')</script>
         <img alt="Remote image" src="https://blocked.invalid/tracker" onload="parent.postMessage({type:'fairway-mail-preview',action:'open',url:'https://blocked.invalid/automatic'},'*')">
+        <img alt="Slow image" src="https://blocked.invalid/slow">
         <iframe src="https://blocked.invalid/frame"></iframe><base href="https://blocked.invalid/">
         <form action="https://blocked.invalid/submit" target="_top"><button>Submit email form</button></form>
         <a href="https://blocked.invalid/navigate" target="_top">Email link</a>
@@ -45,8 +46,16 @@ test.beforeEach(async ({ page }) => {
           return undefined as T;
         }
         if (command === 'load_mail_image') {
+          if (args.url === 'https://blocked.invalid/slow') {
+            document.documentElement.dataset.pendingImage = String(args.id);
+            return new Promise<T>(() => {});
+          }
           document.documentElement.dataset.imageRequest = String(args.url);
           return image as T;
+        }
+        if (command === 'cancel_mail_image') {
+          document.documentElement.dataset.canceledImage = String(args.id);
+          return undefined as T;
         }
         if (command === 'mail_inbox') {
           const request = args.request as { action: string };
@@ -98,4 +107,8 @@ test('production CSP isolates untrusted mail and routes deliberate web links thr
   await expect(page.locator('html')).toHaveAttribute('data-mail-links', links);
   await expect.poll(() => page.evaluate(() => location.href)).toBe('http://127.0.0.1:1422/');
   expect(externalRequests.get(page)).toEqual([]);
+  const pending = await page.locator('html').getAttribute('data-pending-image');
+  expect(pending).toMatch(/^[a-f0-9-]{36}$/);
+  await page.getByRole('button', { name: 'Environment', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-canceled-image', pending!);
 });

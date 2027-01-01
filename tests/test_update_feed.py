@@ -38,6 +38,16 @@ class UpdateFeedTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'changed or is missing'):
                 update_feed.generate(manifest, directories, 'eimg/fairway-xmp', '')
 
+    def test_authenticode_still_requires_the_independent_updater_signature(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            manifest, directories = self.fixture(Path(temporary), '0.2.3')
+            manifest['signing']['windows-x64'] = 'authenticode'
+            feed = update_feed.generate(manifest, directories, 'eimg/fairway-xmp', '')
+            self.assertIn('windows-x86_64', feed['platforms'])
+            next(directories['windows-x64'].glob('*.sig')).unlink()
+            with self.assertRaises(ValueError):
+                update_feed.generate(manifest, directories, 'eimg/fairway-xmp', '')
+
     def test_feed_rejects_missing_signing_or_native_update_evidence(self):
         with tempfile.TemporaryDirectory() as temporary:
             manifest, directories = self.fixture(Path(temporary))

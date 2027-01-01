@@ -94,7 +94,7 @@ fn free_ports() -> Result<Ports, String> {
 }
 
 fn admin(manager: &Manager) -> Command {
-    let mut command = process::command(manager.layout.exe("mysql", "mysql"));
+    let mut command = process::command(manager.layout.mysql_client("mysql"));
     command
         .arg(format!(
             "--defaults-file={}",
@@ -166,10 +166,13 @@ fn verify_restore(source: &Manager, root: &std::path::Path, backup: &str) -> Res
                 process::output(unusual)?.lines().collect::<Vec<_>>(),
                 ["7", "9"]
             );
-            if fairway_core::config::mysql_cli_identifier_supported("日本") {
+            if restored.layout.supports_identifier("日本") {
                 let mut unicode = admin(&restored);
                 unicode.args(["-e", "SELECT n FROM `日本`.proof;"]);
                 assert_eq!(process::output(unicode)?, "11");
+                let mut mixed = admin(&restored);
+                mixed.args(["-e", "SELECT n FROM `မြန်မာ_日本`.`ကျောင်း`;"]);
+                assert_eq!(process::output(mixed)?, "15");
             }
             let mut invalid = admin(&restored);
             invalid.args(["-e", "INSERT INTO beta_archive.enrolments VALUES (3,999);"]);
@@ -557,7 +560,19 @@ fn main() -> Result<(), String> {
             assert!(http(chosen.website, "/smoke.php").contains("classroom works"));
             process::sql(admin(&manager), "CREATE DATABASE beta_school; CREATE DATABASE beta_archive; CREATE TABLE beta_school.students (id INT PRIMARY KEY, name VARCHAR(100)); CREATE TABLE beta_school.audit (enrolment_id INT); CREATE TABLE beta_archive.enrolments (id INT PRIMARY KEY, student_id INT, FOREIGN KEY (student_id) REFERENCES beta_school.students(id)); CREATE TRIGGER beta_archive.enrolment_insert AFTER INSERT ON beta_archive.enrolments FOR EACH ROW INSERT INTO beta_school.audit VALUES (NEW.id); CREATE VIEW beta_school.student_names AS SELECT id,name FROM beta_school.students; CREATE PROCEDURE beta_school.student_count() SELECT COUNT(*) FROM beta_school.students; CREATE FUNCTION beta_school.plus_one(n INT) RETURNS INT DETERMINISTIC RETURN n+1; CREATE EVENT beta_school.disabled_cleanup ON SCHEDULE EVERY 1 DAY DISABLE DO DELETE FROM beta_school.audit WHERE enrolment_id<0; INSERT INTO beta_school.students VALUES (1,'Student May'); INSERT INTO beta_archive.enrolments VALUES (1,1);")?;
             process::sql(admin(&manager), "CREATE DATABASE `--column-statistics=0`; CREATE TABLE `--column-statistics=0`.proof (n INT); INSERT INTO `--column-statistics=0`.proof VALUES (7); CREATE DATABASE ` leading space`; CREATE TABLE ` leading space`.proof (n INT); INSERT INTO ` leading space`.proof VALUES (9); CREATE DATABASE `日本`; CREATE TABLE `日本`.proof (n INT); INSERT INTO `日本`.proof VALUES (11);")?;
-            if !fairway_core::config::mysql_cli_identifier_supported("日本") {
+            if manager.layout.supports_identifier("日本") {
+                process::sql(admin(&manager), "CREATE DATABASE `မြန်မာ_日本`; CREATE TABLE `မြန်မာ_日本`.`ကျောင်း` (n INT); INSERT INTO `မြန်မာ_日本`.`ကျောင်း` VALUES (15);")?;
+                let export = fairway_core::data_browser::export(
+                    &manager.layout,
+                    "မြန်မာ_日本",
+                    Some("ကျောင်း"),
+                    None,
+                    "all",
+                )?;
+                assert!(fs::read_to_string(export)
+                    .map_err(|e| e.to_string())?
+                    .contains("ကျောင်း"));
+            } else {
                 process::sql(
                     admin(&manager),
                     "CREATE TABLE fairway.`日本` (n INT); INSERT INTO fairway.`日本` VALUES (13);",

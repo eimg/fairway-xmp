@@ -204,6 +204,7 @@ function MailPreview({ email, tab, setTab, onOpenLink }: { email: MailMessage; t
   const [images, setImages] = useState<Record<string, ImageState>>({});
   const currentImages = useRef(images);
   const generation = useRef(0);
+  const pending = useRef(new Set<string>());
   function updateImage(id: string, state: ImageState) {
     currentImages.current = { ...currentImages.current, [id]: state };
     setImages(currentImages.current);
@@ -216,7 +217,10 @@ function MailPreview({ email, tab, setTab, onOpenLink }: { email: MailMessage; t
       if (!image || ['loaded', 'loading'].includes(currentImages.current[id]?.status)) continue;
       updateImage(id, { status: 'loading' });
       try {
-        const data = await invoke<string>('load_mail_image', { url: image.url });
+        const requestId = crypto.randomUUID();
+        pending.current.add(requestId);
+        const data = await invoke<string>('load_mail_image', { url: image.url, id: requestId })
+          .finally(() => pending.current.delete(requestId));
         if (generation.current !== request) return;
         updateImage(id, { status: 'loaded', data });
       } catch (reason) {
@@ -232,7 +236,10 @@ function MailPreview({ email, tab, setTab, onOpenLink }: { email: MailMessage; t
     void Promise.resolve().then(() => {
       if (generation.current === request) void loadImages(preview.images.map(image => image.id));
     });
-    return () => { generation.current++; };
+    return () => {
+      generation.current++;
+      for (const id of pending.current) void invoke('cancel_mail_image', { id }).catch(() => {});
+    };
   }, [preview]);
   function syncImages() {
     frame.current?.contentWindow?.postMessage({ type: 'fairway-mail-images', images: currentImages.current }, '*');

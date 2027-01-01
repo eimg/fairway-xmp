@@ -20,6 +20,7 @@ use std::{env, path::PathBuf, process::Command};
 #[serde(tag = "command", rename_all = "kebab-case", deny_unknown_fields)]
 pub(crate) enum Request {
     Status,
+    Health,
     #[cfg(any(target_os = "macos", windows))]
     StartupServices,
     #[cfg(any(target_os = "macos", windows))]
@@ -518,7 +519,7 @@ fn tool(layout: &Layout, command: &str, args: &[String]) -> Result<()> {
         Command::new(shell)
     } else {
         Command::new(if ["mysql", "mysqldump"].contains(&command) {
-            layout.exe("mysql", command)
+            layout.mysql_client(command)
         } else {
             layout.php_exe("php")?
         })

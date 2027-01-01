@@ -19,6 +19,8 @@ Fairway XMP bundles independently licensed software. The Fairway XMP application
 | xterm.js, Fit and Search addons | MIT; https://github.com/xtermjs/xterm.js |
 | portable-pty | MIT; https://github.com/wezterm/wezterm/tree/main/pty |
 
+Windows builds retain Oracle's original MySQL executables. Fairway XMP also ships `mysql-utf8.exe` and `mysqldump-utf8.exe` with a UTF-8 active code page in the application manifest. The manifest and build steps are in `scripts/prepare_runtime.py`.
+
 Linux fnm corresponding sources include the unmodified tag, all locked Rust crates, and an offline reconstruction recipe.
 
 fnm uses unmodified upstream source/CLI behavior. macOS distribution re-signs its universal release binary as part of normal nested-code signing; Windows/Linux binaries are copied unchanged.

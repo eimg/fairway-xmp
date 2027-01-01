@@ -209,7 +209,7 @@ fn respond(
                 serde_json::from_value(args["request"].clone()).map_err(|e| e.to_string())?,
             )?)
             .unwrap(),
-            "terminal_read" => serde_json::to_value(terminals.read(id)?).unwrap(),
+            "terminal_read" => serde_json::to_value(terminals.wait_read(id)?).unwrap(),
             // Observe the production path resolution without opening a terminal
             // window on the test host. Native launch construction has unit tests.
             "terminal_external" => json!({"directory":terminals.current_directory(id)?}),

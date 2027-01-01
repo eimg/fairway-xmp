@@ -259,6 +259,38 @@ def macos_default_php_formula(lock, refresh=False):
     return 'php@' + '.'.join(MANIFEST['php'].split('.')[:2])
 
 
+def windows_utf8_clients(folder):
+    """Keep Oracle's originals intact. Opt the private CLI copies into UTF-8 argv."""
+    sdk = Path(os.environ.get('ProgramFiles(x86)', r'C:\Program Files (x86)')) / 'Windows Kits/10/bin'
+    mt = shutil.which('mt.exe') or next(iter(sorted(sdk.glob('*/x64/mt.exe'), reverse=True)), None)
+    if not mt:
+        raise RuntimeError('Install the Windows SDK manifest tool (mt.exe).')
+    with tempfile.TemporaryDirectory() as temp:
+        manifest = Path(temp) / 'utf8.manifest'
+        manifest.write_text("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <application xmlns="urn:schemas-microsoft-com:asm.v3">
+    <windowsSettings>
+      <activeCodePage xmlns="http://schemas.microsoft.com/SMI/2019/WindowsSettings">UTF-8</activeCodePage>
+    </windowsSettings>
+  </application>
+</assembly>""", encoding='utf-8')
+        for name in ('mysql', 'mysqldump'):
+            original = folder / (name + '.exe')
+            client = folder / (name + '-utf8.exe')
+            shutil.copyfile(original, client)
+            embedded = Path(temp) / (name + '.manifest')
+            resource = '-inputresource:' + str(original) + ';#1'
+            # Preserve any existing requested privileges and side-by-side dependencies.
+            extract = subprocess.run([mt, '-nologo', resource, '-out:' + str(embedded)], capture_output=True)
+            inputs = [embedded, manifest] if extract.returncode == 0 else [manifest]
+            subprocess.run([mt, '-nologo', '-manifest', *inputs, '-outputresource:' + str(client) + ';#1'], check=True)
+            probe = 'Fairway_မြန်မာ_日本'
+            output = subprocess.check_output([client, '--no-defaults', '--no-login-paths', '--user=' + probe, '--help'])
+            if probe.encode() not in output:
+                raise RuntimeError(f'{name} cannot round-trip UTF-8 identifiers on this system.')
+
+
 def windows(target, lock, refresh):
     mysql_series = '.'.join(MANIFEST['mysql'].split('.')[:2])
     sources = {
@@ -292,6 +324,7 @@ def windows(target, lock, refresh):
                     shutil.copytree(base / directory, target / 'mysql' / directory,
                                     dirs_exist_ok=True, ignore=shutil.ignore_patterns('*.pdb', '*.lib'))
                 for file in base.glob('*LICENSE*'): copy(file, target / 'licenses/mysql' / file.name)
+    windows_utf8_clients(target / 'mysql/bin')
     if 'fnm' in MANIFEST: fnm_runtime(target, lock, refresh, 'windows')
     # The Microsoft redistributable is installed by our NSIS hook if required.
     copy(windows_vc_runtime(lock, refresh), target / 'vc_redist.x64.exe')

@@ -54,6 +54,12 @@ test.beforeEach(async ({ page }) => {
             emit('fairway-operation-finished', null);
           }
           const label = request.driver === 'sqlite' ? 'sqlite_kept' : 'mysql_rows';
+          if (request.op === 'browse') {
+            const database = request.driver === 'sqlite' ? request.path : 'mysql_school';
+            const structure = { columns: [column], key: ['id'], kind: 'BASE TABLE' };
+            return { databases: [database], database, tables: [{ name: label, kind: 'BASE TABLE' }], table: label,
+              page: { ...structure, rows: [{ id: '42' }], total: '1', offset: 0, limit: 50 }, structure } as T;
+          }
           if (request.op === 'databases') return { databases: [request.driver === 'sqlite' ? request.path : 'mysql_school'] } as T;
           if (request.op === 'tables') return { tables: [{ name: label, kind: 'BASE TABLE' }] } as T;
           if (request.op === 'structure') return { columns: [column], key: ['id'], kind: 'BASE TABLE', indexes: [], foreignKeys: [], referencedBy: [], sql: 'CREATE TABLE example (id INT)' } as T;
@@ -72,7 +78,7 @@ test('Terminal stays enabled during SQLite work and starts once the request fini
   await expect(page.getByRole('button', { name: 'mysql_rows', exact: true })).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event('test-hold-sqlite')));
   await page.getByRole('button', { name: 'Open SQLite file…', exact: true }).click();
-  await expect(page.locator('html')).toHaveAttribute('data-requests', /sqlite:databases/);
+  await expect(page.locator('html')).toHaveAttribute('data-requests', /sqlite:browse/);
   const terminal = page.getByRole('button', { name: 'Terminal', exact: true });
   await expect(terminal).toBeEnabled();
   await terminal.click();
@@ -86,7 +92,7 @@ test('a ready transition during SQLite opening cannot publish a stale MySQL cata
   await expect(page.getByRole('button', { name: 'mysql_rows', exact: true })).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event('test-hold-sqlite')));
   await page.getByRole('button', { name: 'Open SQLite file…', exact: true }).click();
-  await expect.poll(() => page.locator('html').getAttribute('data-requests')).toContain('sqlite:databases');
+  await expect.poll(() => page.locator('html').getAttribute('data-requests')).toContain('sqlite:browse');
   for (const ready of [false, true]) {
     await page.evaluate(ready => window.dispatchEvent(new CustomEvent('test-service', { detail: { ready } })), ready);
     // Let React consume each readiness event before publishing the next one.
@@ -97,7 +103,7 @@ test('a ready transition during SQLite opening cannot publish a stale MySQL cata
   await expect(page.getByRole('button', { name: 'sqlite_kept', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'mysql_rows', exact: true })).toHaveCount(0);
   const requests: string[] = JSON.parse((await page.locator('html').getAttribute('data-requests'))!);
-  const start = requests.indexOf('sqlite:databases');
+  const start = requests.indexOf('sqlite:browse');
   expect(requests.slice(start).every(request => request.startsWith('sqlite:'))).toBe(true);
 });
 

@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/data_browse.php';
 // Private stdin/stdout worker, executed only by Fairway's Rust backend.
 // Database values stay strings so BIGINT/DECIMAL values survive JavaScript intact.
 function ident($value) {
@@ -156,6 +157,7 @@ function result_set($s, $limit = 200) {
     return ['columns'=>$columns,'rows'=>$data,'affected'=>$s->rowCount(),'truncated'=>$truncated];
 }
 function run_request($db, $r) {
+    if (($r['op'] ?? '') === 'browse') return browse($db, $r);
     $op = $r['op'] ?? '';
     if ($op === 'databases') return ['databases'=>array_column(rows($db,"SELECT SCHEMA_NAME AS name FROM information_schema.SCHEMATA WHERE SCHEMA_NAME NOT IN ('mysql','sys','information_schema','performance_schema') ORDER BY SCHEMA_NAME"),'name')];
     $schema = user_db($r['database'] ?? ''); $qdb = ident($schema);

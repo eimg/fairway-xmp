@@ -56,8 +56,8 @@ Release 0.2.1 fixes Windows CLI launcher paths and document-root separators with
 
 ## Current limitations
 
-- Windows installers have no Authenticode signature. Desktop updater signatures remain enabled independently.
-- Windows MySQL requires ANSI-compatible filesystem paths or existing short-name aliases. Non-UTF-8 code pages restrict MySQL CLI backup/export identifiers; Unicode row/query handling is supported. Failed protective backups prevent the related destructive action/update. Details are in [Data browser](data-browser.md#windows-backupexport-identifiers).
+- Published 0.2.2 Windows installers have no Authenticode signature. Publisher signing is optional for 0.2.3 builds. Desktop updater signatures remain enabled independently.
+- Windows MySQL requires ANSI-compatible filesystem paths or existing short-name aliases. On non-UTF-8 systems, non-ASCII backup/export identifiers require the verified UTF-8 clients introduced in 0.2.3. Unicode row/query handling is supported. Failed protective backups prevent the related destructive action/update. Details are in [Data browser](data-browser.md#windows-backupexport-identifiers).
 - Linux updates are manual. The desktop Data browser and embedded terminal are Windows/macOS features.
 - PHP selection is global to the app instance. PostgreSQL PHP clients connect to a server supplied by the user. The desktop data browser has no PostgreSQL adapter, and Fairway manages no PostgreSQL server.
 - Trust-anchor constraint enforcement differs between clients; encoded root constraints alone do not establish every browser's enforcement. [Security boundaries](security-boundaries.md) documents the verifier behavior and test controls.

@@ -177,14 +177,69 @@ class SQLiteBrowserTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'read-only'):
             self.call('insert', table='search_data', values={})
 
+    def test_seek_paging_and_large_identity_reads(self):
+        self.sql("CREATE TABLE roster(id INTEGER PRIMARY KEY); INSERT INTO roster VALUES(1),(2),(3),(4);")
+        first = self.call('browse', table='roster', limit=2)['page']
+        self.assertEqual(first['total'], '4')
+        self.sql('DELETE FROM roster WHERE id=1')
+        page = self.call('rows', table='roster', limit=2, offset=2, after='2')
+        self.assertEqual([r['id'] for r in page['rows']], ['3', '4'])
+        self.assertEqual((page['offset'], page['total']), (1, '3'))
+        self.sql("CREATE TABLE long_keys(k TEXT PRIMARY KEY NOT NULL, label TEXT); INSERT INTO long_keys(k) VALUES(printf('%03000d', 9)),(printf('%03000d', 8));")
+        page = self.call('rows', table='long_keys', direction='DESC')
+        self.assertEqual(page['key'], ['k'])
+        cell = self.call('cell', table='long_keys', column='k', rowRef=page['rowRefs'][0])
+        self.assertEqual(cell['value'], '9'.zfill(3000))
+        self.call('update', table='long_keys', rowRef=page['rowRefs'][0], values={'label':'edited'})
+        with self.assertRaisesRegex(RuntimeError, 'changed'):
+            self.call('delete', table='long_keys', rowRef=page['rowRefs'][0])
+        self.assertEqual(self.sql("SELECT label FROM long_keys ORDER BY k")['sets'][0]['rows'], [[None], ['edited']])
+
+    def test_wide_table_browse_and_update(self):
+        with closing(sqlite3.connect(self.path)) as app:
+            app.execute("CREATE TABLE wide(id INTEGER PRIMARY KEY," + ",".join(f"c{i} TEXT" for i in range(800)) + ")")
+            app.execute("INSERT INTO wide(id,c799) VALUES(9007199254740993,'last column')")
+            app.commit()
+        page = self.call('browse', table='wide')['page']
+        self.assertEqual(len(page['columns']), 801)
+        self.assertEqual(page['rowRefs'][0]['key']['id'], '9007199254740993')
+        self.assertEqual(self.call('cell', table='wide', column='c799', rowRef=page['rowRefs'][0])['value'], 'last column')
+        self.call('update', table='wide', rowRef=page['rowRefs'][0], values={'c799':'updated'})
+        self.assertEqual(self.call('rows', table='wide')['rows'][0]['c799'], 'updated')
+
+    def test_browse_large_cells_and_stale_chunks(self):
+        with closing(sqlite3.connect(self.path)) as app:
+            app.execute("CREATE TABLE photos(id INTEGER PRIMARY KEY, name TEXT, picture BLOB)")
+            app.executemany("INSERT INTO photos VALUES(?, ?, ?)", [(i, "မြန်မာ"*500, bytes([i])*102400) for i in range(1,52)])
+            app.commit()
+        result = self.call("browse")
+        self.assertIn("structure", result)
+        page = result["page"]
+        self.assertEqual(len(page["rows"]), 50)
+        self.assertEqual(page["truncated"][0]["picture"]["length"], 204802)
+        self.assertEqual(self.call("rows",table="photos",offset=50,after="50")["rows"][0]["id"],"51")
+        ref = page["rowRefs"][0]
+        def read(n):
+            return self.call("cell", table="photos", column="picture", rowRef=ref, offset=n)["value"]
+        self.assertEqual(read(0)+read(131072), "0x"+"01"*102400)
+        self.call("update",table="photos",rowRef=page["rowRefs"][1],values={"name":"Updated"})
+        with closing(sqlite3.connect(self.path)) as app:
+            app.execute("UPDATE photos SET picture=? WHERE id=1", (bytes([1])*102399+b"x",))
+            app.commit()
+        with self.assertRaisesRegex(RuntimeError,"changed"):
+            read(131072)
+        with self.assertRaisesRegex(RuntimeError,"changed"):
+            self.call("delete",table="photos",rowRef=ref)
+
     def test_all_bundled_php_versions_open_sqlite(self):
+        self.sql("CREATE TABLE students(id INTEGER PRIMARY KEY, label TEXT); INSERT INTO students VALUES(1, 'မြန်မာ');")
         current = self.php
-        for name in ['php', 'php-8.2', 'php-8.3', 'php-8.4']:
+        for name in ['php', 'php-8.2', 'php-8.3', 'php-8.4', 'php-8.6']:
             candidate = RUNTIME / name / 'bin' / ('php.exe' if os.name == 'nt' else 'php')
             if candidate.is_file():
                 with self.subTest(runtime=name):
                     self.php = candidate
-                    self.assertEqual(self.call('tables')['tables'], [])
+                    self.assertEqual(self.call('browse')['page']['rows'][0]['label'], 'မြန်မာ')
         self.php = current
 
     def test_index_creation_composite_uniqueness_and_stale_removal(self):

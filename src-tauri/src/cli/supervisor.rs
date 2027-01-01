@@ -417,6 +417,7 @@ fn handle_connection(
         let read_only = matches!(
             request,
             Request::Status
+                | Request::Health
                 | Request::Diagnostics
                 | Request::Log { .. }
                 | Request::PhpSettings { .. }
@@ -569,6 +570,9 @@ fn execute(
         }
         Request::Database { args } => {
             return crate::data_browser::cli_value(&manager.layout, &args)
+        }
+        Request::Health => {
+            return serde_json::to_value(manager.health()).map_err(|e| e.to_string())
         }
         Request::Status => {
             return serde_json::to_value(manager.snapshot()).map_err(|e| e.to_string())

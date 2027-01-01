@@ -89,7 +89,7 @@ pub struct ProjectConfig {
     pub index_fallback: bool,
 }
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Project {
     #[serde(flatten)]
@@ -241,6 +241,49 @@ impl Layout {
         Ok(())
     }
 
+    pub fn mysql_client(&self, executable: &str) -> PathBuf {
+        if cfg!(windows) && matches!(executable, "mysql" | "mysqldump") {
+            let copy = self.exe("mysql", &format!("{executable}-utf8"));
+            if copy.is_file() {
+                return copy;
+            }
+        }
+        self.exe("mysql", executable)
+    }
+    pub fn supports_identifier(&self, name: &str) -> bool {
+        if mysql_cli_identifier_supported(name) {
+            return true;
+        }
+        // Test actual child process argv once per runtime, independent of the parent's ACP.
+        #[cfg(windows)]
+        {
+            use std::sync::{Mutex, OnceLock};
+            static VERIFIED: OnceLock<Mutex<Option<PathBuf>>> = OnceLock::new();
+            let Ok(mut verified) = VERIFIED.get_or_init(Default::default).lock() else {
+                return false;
+            };
+            if verified.as_ref() == Some(&self.runtime) {
+                return true;
+            }
+            for exe in ["mysql", "mysqldump"] {
+                let mut cmd = crate::process::command(self.mysql_client(exe));
+                let probe = "Fairway_မြန်မာ_日本";
+                cmd.args([
+                    "--no-defaults",
+                    "--no-login-paths",
+                    &format!("--user={probe}"),
+                    "--help",
+                ]);
+                if !crate::process::output(cmd).is_ok_and(|s| s.contains(probe)) {
+                    return false;
+                }
+            }
+            *verified = Some(self.runtime.clone());
+            true
+        }
+        #[cfg(not(windows))]
+        true
+    }
     pub fn exe(&self, service: &str, executable: &str) -> PathBuf {
         let name = if cfg!(windows) {
             format!("{executable}.exe")

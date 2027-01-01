@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       signed_release:
-        description: Enable signed updates (without Authenticode)
+        description: Enable signed updates and configured Windows publisher signing
         type: boolean
         default: false
       record_runtime_checksums:
@@ -22,7 +22,7 @@ on:
         type: boolean
         default: false
       signed_release:
-        description: Enable signed updates (without Authenticode)
+        description: Enable signed updates and configured Windows publisher signing
         type: boolean
         default: false
       record_runtime_checksums:
@@ -261,6 +261,17 @@ jobs:
         with:
           name: windows-build-inputs
           path: artifacts/windows-build-inputs
+      - name: Sign and verify Windows publisher before updater signing
+        if: inputs.signed_release && vars.WINDOWS_SIGNING_THUMBPRINT != ''
+        id: publisher
+        env:
+          WINDOWS_SIGNING_THUMBPRINT: ${{ vars.WINDOWS_SIGNING_THUMBPRINT }}
+          WINDOWS_PFX_BASE64: ${{ secrets.WINDOWS_PFX_BASE64 }}
+          WINDOWS_PFX_PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
+        run: |
+          $installers = @(Get-ChildItem 'artifacts/windows-build-inputs/*-setup.exe')
+          if ($installers.Count -ne 1) { throw 'Expected exactly one Windows installer.' }
+          ./scripts/sign_windows.ps1 -Installer $installers[0].FullName
       - name: Sign exact installer with the locked CLI
         if: inputs.signed_release
         env:
@@ -296,7 +307,7 @@ jobs:
             commit = '${{ github.sha }}'
             run = '${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}'
             target = 'x86_64-pc-windows-msvc'
-            signed = $false
+            signed = '${{ steps.publisher.outcome }}' -eq 'success'
             updaterSigned = '${{ inputs.signed_release }}' -eq 'true'
             installer = $filename
             sha256 = $hash.Hash.ToLower()
@@ -314,7 +325,7 @@ jobs:
           }
           python tests/installer_lifecycle.py @extra --installer $installer --baseline artifacts/windows-build-inputs/baseline-windows.exe --probe artifacts/windows-build-inputs/installer_probe.exe --output .runtime-work/windows-lifecycle --allow-user-profile-changes
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $signing = if ('${{ inputs.signed_release }}' -eq 'true') { 'updater-only' } else { 'unsigned' }
+          $signing = if ('${{ steps.publisher.outcome }}' -eq 'success') { 'authenticode' } elseif ('${{ inputs.signed_release }}' -eq 'true') { 'updater-only' } else { 'unsigned' }
           python scripts/release_candidate.py record --target windows-x64 --signing $signing --directory artifacts/windows-installer --artifact fairway-xmp-windows-x64-${{ needs.build.outputs.version }} --lifecycle .runtime-work/windows-lifecycle/lifecycle.json --output artifacts/candidate-metadata/candidate-windows-x64.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v6

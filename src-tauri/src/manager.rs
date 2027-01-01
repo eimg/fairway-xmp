@@ -11,7 +11,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-#[derive(Clone, Serialize, serde::Deserialize)]
+#[derive(Clone, Serialize, serde::Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct ServiceStatus {
     pub id: String,
@@ -24,7 +24,7 @@ pub struct ServiceStatus {
     pub message_generation: u64,
 }
 
-#[derive(Clone, Serialize, serde::Deserialize)]
+#[derive(Clone, Serialize, serde::Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
     pub ports: Ports,
@@ -230,7 +230,7 @@ impl Manager {
         self.layout.exe("mailpit", "mailpit").is_file()
     }
 
-    pub fn snapshot(&mut self) -> Snapshot {
+    pub(crate) fn health(&mut self) -> Vec<ServiceStatus> {
         let ids: Vec<String> = self.processes.keys().cloned().collect();
         for id in ids {
             if !self.processes.get_mut(&id).is_some_and(OwnedProcess::alive) {
@@ -247,7 +247,7 @@ impl Manager {
         let mail = self.processes.contains_key("mail")
             && process::connected(self.ports.mail)
             && process::connected(self.ports.smtp);
-        let services = [
+        [
             ("php", self.ports.php, php),
             ("nginx", self.ports.website, nginx && php),
             ("mysql", self.ports.mysql, mysql),
@@ -267,7 +267,11 @@ impl Manager {
                 message_generation: self.message_generations.get(id).copied().unwrap_or(0),
             }
         })
-        .collect();
+        .collect()
+    }
+
+    pub fn snapshot(&mut self) -> Snapshot {
+        let services = self.health();
         let (registered, sites_error) = match self.layout.registered_projects() {
             Ok(sites) => (sites, None),
             Err(error) => (Vec::new(), Some(error)),
@@ -1100,7 +1104,7 @@ impl Manager {
 
     fn database_command(&self, executable: &str, secure: bool) -> std::process::Command {
         let mut cmd = process::command(crate::config::windows_ansi_path(
-            &self.layout.exe("mysql", executable),
+            &self.layout.mysql_client(executable),
         ));
         if secure {
             cmd.arg(format!(
@@ -1313,7 +1317,7 @@ impl Manager {
             names.sort();
             if names
                 .iter()
-                .any(|name| !crate::config::mysql_cli_identifier_supported(name))
+                .any(|name| !self.layout.supports_identifier(name))
             {
                 return Err("The Windows MySQL client cannot back up non-ASCII database names with the current system code page. Use ASCII database names before retrying. Your databases have been kept.".into());
             }
@@ -1327,6 +1331,8 @@ impl Manager {
             }
             cmd.args([
                 "--single-transaction",
+                "--hex-blob",
+                "--default-character-set=utf8mb4",
                 "--routines",
                 "--events",
                 "--triggers",

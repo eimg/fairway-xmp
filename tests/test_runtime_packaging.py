@@ -16,6 +16,24 @@ SPEC.loader.exec_module(runtime)
 
 
 class ArchiveTests(unittest.TestCase):
+    def test_windows_clients_probe_utf8_and_preserve_vendor_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in ('mysql', 'mysqldump'):
+                (root / (name + '.exe')).write_bytes(b'vendor original')
+            with patch.object(runtime.shutil, 'which', return_value='mt.exe'), \
+                 patch.object(runtime.subprocess, 'run') as tool, \
+                 patch.object(runtime.subprocess, 'check_output', return_value='Fairway_မြန်မာ_日本'.encode()) as check:
+                runtime.windows_utf8_clients(root)
+                self.assertEqual(tool.call_count, 4)
+                self.assertEqual(check.call_count, 2)
+                for name in ('mysql', 'mysqldump'):
+                    self.assertTrue((root / (name + '-utf8.exe')).is_file())
+                    self.assertEqual((root / (name + '.exe')).read_bytes(), b'vendor original')
+                check.return_value = b'????'
+                with self.assertRaisesRegex(RuntimeError, 'UTF-8'):
+                    runtime.windows_utf8_clients(root)
+
     def test_macos_latest_php_alias_uses_canonical_metadata_only_for_that_branch(self):
         missing = HTTPError('https://formulae.brew.sh/api/formula/php%408.6.json', 404, 'Missing', {}, None)
         metadata = {'aliases': ['php@8.6'], 'versions': {'stable': '8.6.0'}}

@@ -2,6 +2,14 @@
 
 Past entries record released changes; they are not current development or release restrictions. See [Build and release](docs/build-and-release.md) for the current process.
 
+## 0.2.3 — Unreleased
+
+- Open MySQL and SQLite tables in one request. Preserve the current page and sort after a row edit, and remember SQL drafts and history separately for each database or file during the session.
+- Preview large SQLite values, read them in verified chunks, and detect changes beyond the preview before saving. Keep exact row counts and support wide tables with the bundled PHP versions.
+- Reduce idle terminal and service monitoring work. Cancel unfinished image downloads when a mail preview closes.
+- Preserve binary values in MySQL backups and prepare UTF-8 Windows clients for mixed-script database and table names.
+- Support optional Windows publisher signing before the existing updater signature. Keep the current classroom account, database permissions, site setup, backup and import workflows.
+
 ## 0.2.2 — 2026-12-24
 
 - Update PHP to 8.2.37, 8.3.38, 8.4.29, 8.5.14 and 8.6.1. PHP 8.5 remains the default for websites, the CLI and Composer.

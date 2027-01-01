@@ -68,6 +68,11 @@ fn php(layout: &Layout, sqlite: bool) -> Result<Command> {
     } else {
         ("config/data-browser-worker.php", WORKER)
     };
+    let helper = layout.data.join("config/data_browse.php");
+    let source = include_bytes!("data_browse.php");
+    if fs::read(&helper).ok().as_deref() != Some(source) {
+        crate::config::atomic_write(&helper, source)?;
+    }
     let script = layout.data.join(filename);
     if fs::read(&script).ok().as_deref() != Some(worker.as_bytes()) {
         crate::config::atomic_write(&script, worker.as_bytes())?;
@@ -309,11 +314,7 @@ impl Drop for ChangedValueFiles {
     }
 }
 
-fn stage_changed_values(
-    layout: &Layout,
-    input: &mut Value,
-    sqlite: bool,
-) -> Result<ChangedValueFiles> {
+fn stage_changed_values(layout: &Layout, input: &mut Value) -> Result<ChangedValueFiles> {
     let mut files = ChangedValueFiles(Vec::new());
     let request = input
         .get_mut("request")
@@ -321,7 +322,7 @@ fn stage_changed_values(
     if request.get("valueFiles").is_some() {
         return Err("Changed-value paths are private to the database worker.".into());
     }
-    if sqlite || !matches!(request["op"].as_str(), Some("insert" | "update")) {
+    if !matches!(request["op"].as_str(), Some("insert" | "update")) {
         return Ok(files);
     }
     let Some(values) = request.get_mut("values").and_then(Value::as_object_mut) else {
@@ -380,7 +381,7 @@ fn worker(
     }
     // Large edited values travel once over IPC and through private temporary
     // files to PHP. The bounded JSON request contains no original large cells.
-    let _files = stage_changed_values(layout, &mut input, sqlite)?;
+    let _files = stage_changed_values(layout, &mut input)?;
     let input = serde_json::to_vec(&input).map_err(|e| e.to_string())?;
     if input.len() > 2 * 1024 * 1024 {
         return Err("The request is too large. Import SQL files using the command line.".into());
@@ -470,7 +471,7 @@ fn worker(
 
 fn mysql(layout: &Layout, executable: &str) -> Command {
     let mut command = process::command(crate::config::windows_ansi_path(
-        &layout.exe("mysql", executable),
+        &layout.mysql_client(executable),
     ));
     command.arg(format!(
         "--defaults-file={}",
@@ -513,8 +514,8 @@ fn export_with_cancel(
     if database.starts_with('-') {
         return Err("Database names beginning with '-' cannot be exported.".into());
     }
-    if !crate::config::mysql_cli_identifier_supported(database)
-        || table.is_some_and(|name| !crate::config::mysql_cli_identifier_supported(name))
+    if !layout.supports_identifier(database)
+        || table.is_some_and(|name| !layout.supports_identifier(name))
     {
         return Err("The Windows MySQL client cannot export non-ASCII database or table names with the current system code page. Use ASCII identifiers before retrying. Your data has been kept.".into());
     }
@@ -553,6 +554,7 @@ fn export_with_cancel(
         "--triggers",
         "--events",
         "--hex-blob",
+        "--default-character-set=utf8mb4",
         "--no-tablespaces",
         "--set-gtid-purged=OFF",
     ]);
@@ -805,7 +807,7 @@ mod row_protocol_tests {
         let layout = fixture();
         let text = "🟢é\n\\'".repeat(20000);
         let mut input = json!({"request":{"op":"update","values":{"body":text,"note":null}}});
-        let files = stage_changed_values(&layout, &mut input, false).unwrap();
+        let files = stage_changed_values(&layout, &mut input).unwrap();
         assert!(input["request"]["values"].get("body").is_none());
         assert!(input["request"]["values"]["note"].is_null());
         assert!(serde_json::to_vec(&input).unwrap().len() < 1000);
@@ -823,14 +825,12 @@ mod row_protocol_tests {
         assert!(!path.exists());
         assert!(stage_changed_values(
             &layout,
-            &mut json!({"request":{"op":"update","valueFiles":{"body":"/etc/passwd"}}}),
-            false
+            &mut json!({"request":{"op":"update","valueFiles":{"body":"/etc/passwd"}}})
         )
         .is_err());
         assert!(stage_changed_values(
             &layout,
-            &mut json!({"request":{"op":"insert","values":{"a":"x".repeat(16*1024*1024),"b":"x"}}}),
-            false
+            &mut json!({"request":{"op":"insert","values":{"a":"x".repeat(16*1024*1024),"b":"x"}}})
         )
         .is_err());
         assert_eq!(fs::read_dir(layout.data.join("tmp")).unwrap().count(), 0);
@@ -843,17 +843,16 @@ mod row_protocol_tests {
             .map(|i| (format!("column{i}"), json!("x".repeat(2000))))
             .collect();
         let mut input = json!({"request":{"op":"insert","values":values}});
-        let files = stage_changed_values(&layout, &mut input, false).unwrap();
+        let files = stage_changed_values(&layout, &mut input).unwrap();
         assert_eq!(files.0.len(), 100);
         assert_eq!(input["request"]["values"].as_object().unwrap().len(), 0);
         drop(files);
-        // SQLite retains its original protocol and limits.
+        // Both engines stage large edits in private files.
         let mut input = json!({"request":{"op":"insert","values":{"body":"x".repeat(100000)}}});
-        assert!(stage_changed_values(&layout, &mut input, true)
-            .unwrap()
-            .0
-            .is_empty());
-        assert!(input["request"].get("valueFiles").is_none());
+        let sqlite_files = stage_changed_values(&layout, &mut input).unwrap();
+        assert_eq!(sqlite_files.0.len(), 1);
+        assert!(input["request"]["valueFiles"]["body"].is_string());
+        drop(sqlite_files);
         fs::remove_dir_all(layout.data.parent().unwrap()).unwrap();
     }
 }

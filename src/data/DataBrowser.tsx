@@ -39,6 +39,7 @@ export default function DataBrowser({ ready, busy: appBusy, start, open }: { rea
   const maximized = useMaximizedWorkspace() === 'data';
   const [source, setSource] = useState<Source>({ driver: 'mysql' });
   const selectedSource = useRef(source);
+  const drafts = useRef(new Map<string, { sql: string; history: string[] }>());
   const [recent, setRecent] = useState(recentFiles);
   const sqlite = source.driver === 'sqlite';
   const sqlitePath = sqlite ? source.path : null;
@@ -82,7 +83,8 @@ export default function DataBrowser({ ready, busy: appBusy, start, open }: { rea
   const browsing = !!pending && /^(Loading|Refreshing|Sorting) /.test(pending);
   const [showPending, setShowPending] = useState(false);
   const blocked = (!!pending && !browsing) || appBusy;
-  const writable = page?.kind === 'BASE TABLE';
+  const schema = structure ?? page;
+  const writable = schema?.kind === 'BASE TABLE';
   const canEdit = writable && !!page?.key.length;
 
   async function request<T>(body: Record<string, unknown>, targetSource = source, signal?: AbortSignal): Promise<T> {
@@ -96,7 +98,7 @@ export default function DataBrowser({ ready, busy: appBusy, start, open }: { rea
   function cellReader(db: string, tbl: string, target: Source, rowRef?: RowRef): ReadCell | undefined {
     return rowRef ? (column, offset, signal) => request<CellChunk>({ op: 'cell', database: db, table: tbl, rowRef, column, offset }, target, signal) : undefined;
   }
-  async function run(label: string, action: () => Promise<void>) {
+  async function run(label: string, action: () => Promise<unknown>) {
     if (active.current) return;
     operationFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     active.current = true; setPending(label); setNotice(null);
@@ -109,38 +111,48 @@ export default function DataBrowser({ ready, busy: appBusy, start, open }: { rea
     await task;
     if (activeTask.current === task) activeTask.current = null;
   }
+  const draftKey = (driver: Source['driver'], name: string) => JSON.stringify([driver, name]);
+  function switchDraft(driver: Source['driver'], db: string) {
+    if (db === database && driver === source.driver) return;
+    const nextKey = draftKey(driver, db);
+    const saved = drafts.current.get(nextKey);
+    drafts.current.delete(nextKey);
+    if (database) {
+      const key = draftKey(source.driver, database);
+      drafts.current.delete(key);
+      drafts.current.set(key, { sql, history });
+      // Drafts are session-only. Bound memory even when opening many files.
+      if (drafts.current.size > 10) drafts.current.delete(drafts.current.keys().next().value!);
+    }
+    setSql(saved?.sql ?? (driver === 'sqlite' ? 'SELECT sqlite_version();' : 'SELECT VERSION();'));
+    setHistory(saved?.history ?? []); setQuery(null);
+  }
   async function loadRows(db: string, selected: string, offset = 0, order = sort) {
     if (!selected) { setPage(null); return; }
-    const result = await request<Page>({ op: 'rows', database: db, table: selected, offset, ...(order.sort ? order : {}) });
-    setPage(result);
+    const after = sqlite && page && page.key.length === 1 && offset === page.offset + page.limit
+      ? page.rowRefs?.at(-1)?.key[page.key[0]] : undefined;
+    const args = { op: 'rows', database: db, table: selected, offset, ...(order.sort ? order : {}) };
+    let result = await request<Page>({ ...args, after });
+    if (!result.rows.length && offset > 0) {
+      const last = Math.max(0, Math.ceil(Number(result.total) / result.limit) - 1) * result.limit;
+      result = await request<Page>({ ...args, offset: Math.min(last, offset) });
+    }
+    setPage(result); setSort(order);
+    return result;
   }
   async function load(preferredDb = database || (!sqlite ? mysqlSelection.current.database : ''), preferredTable = table || (!sqlite ? mysqlSelection.current.table : ''), targetSource = source) {
-    const list = await request<{ databases: string[] }>({ op: 'databases' }, targetSource);
-    const db = list.databases.includes(preferredDb) ? preferredDb : (list.databases[0] ?? '');
-    const result = db ? await request<{ tables: Table[] }>({ op: 'tables', database: db }, targetSource) : { tables: [] };
-    const selected = result.tables.find(t => t.name === preferredTable)?.name ?? result.tables[0]?.name ?? '';
-    let nextPage: Page | null = null;
-    let nextStructure: Structure | null = null;
-    let failure: string | null = null;
-    try {
-      if (selected) {
-        nextPage = await request<Page>({ op: 'rows', database: db, table: selected, offset: 0 }, targetSource);
-        nextStructure = await request<Structure>({ op: 'structure', database: db, table: selected }, targetSource);
-      }
-    } catch (error) {
-      if (!mounted.current) throw error;
-      nextPage = null; nextStructure = null;
-      failure = errorText(error);
-    }
-    // A table failure must not hide the catalog or SQL repair tools. Publish
-    // the new selection with empty data rather than pairing it with old rows.
-    if (db !== database) setQuery(null);
-    setDatabases(list.databases); setDatabase(db); setTables(result.tables);
-    setTable(selected); setPage(nextPage); setStructure(nextStructure);
-    setTableError(failure);
+    type Browse = { databases: string[]; database: string; tables: Table[]; table: string; page?: Page; structure?: Structure; pageError?: string; structureError?: string };
+    const result = await request<Browse>({ op: 'browse', database: preferredDb, table: preferredTable }, targetSource);
+    const db = result.database;
+    switchDraft(targetSource.driver, db);
+    setDatabases(result.databases);
+    setTables(result.tables);
+    setDatabase(db); setTable(result.table);
+    setPage(result.page ?? null); setStructure(result.structure ?? null);
+    setTableError(result.pageError ?? result.structureError ?? null);
     setCatalogLoaded(true);
     setSort({ sort: '', direction: 'ASC' });
-    if (targetSource.driver === 'mysql') mysqlSelection.current = { database: db, table: selected };
+    if (targetSource.driver === 'mysql') mysqlSelection.current = { database: db, table: result.table };
   }
   function remember(paths: string[]) {
     setRecent(paths);
@@ -152,11 +164,11 @@ export default function DataBrowser({ ready, busy: appBusy, start, open }: { rea
     try {
       const opened = next.driver === 'sqlite' ? next.path : null;
       if ((next.driver === 'mysql' && !ready) || (next.driver === 'sqlite' && !opened)) {
+        switchDraft(next.driver, '');
         setDatabases([]); setDatabase(''); setTables([]); setTable(''); setPage(null); setStructure(null); setCatalogLoaded(false);
         setTableError(null);
       } else await load(next.driver === 'mysql' ? mysqlSelection.current.database : '', next.driver === 'mysql' ? mysqlSelection.current.table : '', next);
-      setSource(next); setPane('rows'); setQuery(null); setHistory([]);
-      setSql(next.driver === 'sqlite' ? 'SELECT sqlite_version();' : 'SELECT VERSION();');
+      setSource(next); setPane('rows'); setQuery(null);
       if (opened) {
         restoreRecent.current = true;
         remember([opened, ...recent.filter(path => path !== opened)].slice(0, 6));
@@ -273,7 +285,7 @@ export default function DataBrowser({ ready, busy: appBusy, start, open }: { rea
     setFieldLoading(false); setConfirmation(''); setValues(kind === 'insert' && page ? initialInsertValues(page.columns) : {});
     const fresh = (name = ''): Definition => ({ ...newColumn(name, sqlite), ...(sqlite ? { type: 'TEXT' } : {}) });
     setDefinitions(kind === 'create_table' ? [{ ...idColumn(), ...(sqlite ? { type: 'INTEGER' } : {}) }, fresh('name')] : column ? [fromColumn(column)] : [fresh()]);
-    const first = indexableColumns(page?.columns ?? [], sqlite)[0]?.name;
+    const first = indexableColumns(schema?.columns ?? [], sqlite)[0]?.name;
     setIndexDefinition({ name: suggestedIndexName(table, first ? [first] : [], false), unique: false, columns: first ? [first] : [] });
     setEdit({ kind, row, column, index, rowRef, largeFields });
   }
@@ -293,7 +305,18 @@ export default function DataBrowser({ ready, busy: appBusy, start, open }: { rea
       if (current.kind === 'drop_index') { body.name = current.index?.name; body.originalIndex = current.index; }
       const result = await request<{ message: string }>(body);
       setEdit(null);
-      await load(current.kind === 'create_database' || current.kind === 'rename_database' ? name : database, current.kind === 'create_table' || current.kind === 'rename_table' ? name : table);
+      if (['update','insert','delete'].includes(current.kind) && page) {
+        try {
+          const refreshed = await loadRows(database, table, page.offset);
+          if (current.kind === 'update' && current.row && refreshed) {
+            const identity = { ...(current.rowRef?.key ?? current.row), ...values };
+            const found = refreshed.rows.findIndex((row, i) => page.key.every(k => (refreshed.rowRefs?.[i]?.key ?? row)[k] === identity[k]));
+            if (found < 0) result.message += ' The edited row is no longer on this page. Check the sort order or refresh.';
+            else requestAnimationFrame(() => rowsScroll.current?.querySelector<HTMLButtonElement>(`[aria-label="Edit row ${found + 1}"]`)?.focus());
+          }
+        }
+        catch (error) { throw new Error(result.message + ' Refresh failed. ' + errorText(error)); }
+      } else await load(current.kind === 'create_database' || current.kind === 'rename_database' ? name : database, current.kind === 'create_table' || current.kind === 'rename_table' ? name : table);
       setNotice({ error: false, text: result.message });
     });
   }
@@ -355,7 +378,13 @@ export default function DataBrowser({ ready, busy: appBusy, start, open }: { rea
     const text = selection && selection.selectionStart !== selection.selectionEnd ? sql.slice(selection.selectionStart, selection.selectionEnd) : sql;
     setQuery(null);
     await run('Running SQL…', async () => {
-      const result = await request<QueryResult>({ op: 'query', database, sql: text });
+      let result: QueryResult;
+      try { result = await request<QueryResult>({ op: 'query', database, sql: text }); }
+      catch (error) {
+        // A script may have committed earlier statements before failing.
+        try { if (mounted.current) await load(); } catch { /* Keep the SQL diagnostic. */ }
+        throw error;
+      }
       setQuery(summarizeQueryResults(text, result, sqlite)); setHistory(previous => [text, ...previous.filter(item => item !== text)].slice(0, 10));
       // SQL can change or remove the selected table. Refresh the catalog after execution.
       await load();
@@ -400,7 +429,7 @@ export default function DataBrowser({ ready, busy: appBusy, start, open }: { rea
         </aside>
       }>{toggle =>
         <section className="db-detail" aria-label="Database workspace">
-          <div className="db-detail-heading"><div className="db-detail-title">{toggle}<h2>{table || (sqlite ? fileName(database) : database)}</h2></div><div className="db-detail-controls">{table && <>{pane === 'rows' && <button className="secondary" disabled={blocked || !writable} onClick={() => begin('insert')}><Plus size={14} />Insert row</button>}<ActionMenu label="Table actions" disabled={blocked} actions={[
+          <div className="db-detail-heading"><div className="db-detail-title">{toggle}<h2>{table || (sqlite ? fileName(database) : database)}</h2></div><div className="db-detail-controls">{table && <>{pane === 'rows' && <button className="secondary" disabled={blocked || !writable || !page} onClick={() => begin('insert')}><Plus size={14} />Insert row</button>}<ActionMenu label="Table actions" disabled={blocked} actions={[
             ...(!sqlite ? [{ label: 'Export table SQL', onSelect: () => void exportSql(table) }] : []),
             { label: 'Rename table', disabled: !writable, onSelect: () => begin('rename_table') },
             { label: 'Delete table', disabled: !writable, danger: true, onSelect: () => begin('drop_table') },
@@ -409,13 +438,13 @@ export default function DataBrowser({ ready, busy: appBusy, start, open }: { rea
           {tableError && <div className="notice error" role="alert"><span>Could not load {table}. {tableError} Choose another table or use SQL to repair it.</span><button className="secondary" disabled={blocked} onClick={() => void run('Refreshing table…', () => load())}>Retry table</button></div>}
           {!table && pane !== 'query' ? <div className="db-empty"><p>Create a table or open SQL query to begin.</p><div className="db-empty-actions"><button className="secondary" disabled={blocked} onClick={() => begin('create_table')}>Create table</button><button className="secondary" disabled={blocked} onClick={() => showPane('query')}>Open SQL query</button></div></div> : pane === 'rows' && page ? <>
             {!canEdit && <p className="db-hint">{writable ? 'No non-null primary or unique key: browse and insert are available. Use SQL for row updates and deletes.' : page.kind === 'VIEW' ? 'This view is read-only. Use SQL for advanced changes.' : 'This virtual table is read-only in forms. Use SQL for advanced changes.'}</p>}
-            <div ref={rowsScroll} className="db-grid-scroll" tabIndex={0} role="region" aria-label="Table rows" style={!maximized && rowsHeight ? { maxHeight: rowsHeight } : undefined}><table className="db-grid"><thead><tr><th>Actions</th>{page.columns.map(c => <th key={c.name}><button disabled={blocked} onClick={() => { const next = { sort: c.name, direction: sort.sort === c.name && sort.direction === 'ASC' ? 'DESC' : 'ASC' }; setSort(next); void run('Sorting rows…', () => loadRows(database, table, 0, next)); }}>{c.name}{sort.sort === c.name ? sort.direction === 'ASC' ? ' ↑' : ' ↓' : ''}</button></th>)}</tr></thead><tbody>{page.rows.map((row, index) => <tr key={index}><td className="db-actions-cell"><div className="db-row-actions"><button className="icon-button" title={`View row ${index + 1}`} aria-label={`View row ${index + 1}`} disabled={blocked} onClick={() => { setNotice(null); setViewedRow({ row, columns: page.columns, table, database, source, position: page.offset + index + 1, rowRef: page.rowRefs?.[index], largeFields: page.truncated?.[index] }); }}><Eye size={14} /></button>{canEdit && <><button className="icon-button" title={`Edit row ${index + 1}`} aria-label={`Edit row ${index + 1}`} disabled={blocked} onClick={() => begin('update', row, undefined, undefined, page.rowRefs?.[index], page.truncated?.[index])}><Pencil size={14} /></button><button className="icon-button db-icon-danger" title={`Delete row ${index + 1}`} aria-label={`Delete row ${index + 1}`} disabled={blocked} onClick={() => begin('delete', row, undefined, undefined, page.rowRefs?.[index], page.truncated?.[index])}><Trash2 size={14} /></button></>}</div></td>{page.columns.map(c => <td key={c.name}><span className="db-cell" title={largeField(page.truncated?.[index], c.name) ? `Preview · ${largeField(page.truncated?.[index], c.name)!.length.toLocaleString()} characters. Open the row for the complete value.` : row[c.name] ?? 'SQL NULL'}>{cell(row[c.name])}{largeField(page.truncated?.[index], c.name) && '…'}</span></td>)}</tr>)}</tbody></table>{!page.rows.length && <p className="db-grid-empty">{writable ? 'No rows yet. Insert a row to get started.' : 'This view has no rows.'}</p>}</div>
+            <div ref={rowsScroll} className="db-grid-scroll" tabIndex={0} role="region" aria-label="Table rows" style={!maximized && rowsHeight ? { maxHeight: rowsHeight } : undefined}><table className="db-grid"><thead><tr><th>Actions</th>{page.columns.map(c => <th key={c.name}><button disabled={blocked} onClick={() => { const next = { sort: c.name, direction: sort.sort === c.name && sort.direction === 'ASC' ? 'DESC' : 'ASC' }; void run('Sorting rows…', () => loadRows(database, table, 0, next)); }}>{c.name}{sort.sort === c.name ? sort.direction === 'ASC' ? ' ↑' : ' ↓' : ''}</button></th>)}</tr></thead><tbody>{page.rows.map((row, index) => <tr key={index}><td className="db-actions-cell"><div className="db-row-actions"><button className="icon-button" title={`View row ${index + 1}`} aria-label={`View row ${index + 1}`} disabled={blocked} onClick={() => { setNotice(null); setViewedRow({ row, columns: page.columns, table, database, source, position: page.offset + index + 1, rowRef: page.rowRefs?.[index], largeFields: page.truncated?.[index] }); }}><Eye size={14} /></button>{canEdit && <><button className="icon-button" title={`Edit row ${index + 1}`} aria-label={`Edit row ${index + 1}`} disabled={blocked} onClick={() => begin('update', row, undefined, undefined, page.rowRefs?.[index], page.truncated?.[index])}><Pencil size={14} /></button><button className="icon-button db-icon-danger" title={`Delete row ${index + 1}`} aria-label={`Delete row ${index + 1}`} disabled={blocked} onClick={() => begin('delete', row, undefined, undefined, page.rowRefs?.[index], page.truncated?.[index])}><Trash2 size={14} /></button></>}</div></td>{page.columns.map(c => <td key={c.name}><span className="db-cell" title={largeField(page.truncated?.[index], c.name) ? `Preview · ${largeField(page.truncated?.[index], c.name)!.length.toLocaleString()} characters. Open the row for the complete value.` : row[c.name] ?? 'SQL NULL'}>{cell(row[c.name])}{largeField(page.truncated?.[index], c.name) && '…'}</span></td>)}</tr>)}</tbody></table>{!page.rows.length && <p className="db-grid-empty">{writable ? 'No rows yet. Insert a row to get started.' : 'This view has no rows.'}</p>}</div>
             <div className="db-pagination"><span>{page.rows.length ? page.offset + 1 : 0}–{page.offset + page.rows.length} of {page.total}</span><div className="db-actions"><button className="icon-button" aria-label="Previous page" disabled={blocked || page.offset === 0} onClick={() => void run('Loading rows…', () => loadRows(database, table, Math.max(0, page.offset - page.limit)))}><ChevronLeft size={17} /></button><button className="icon-button" aria-label="Next page" disabled={blocked || BigInt(page.offset + page.rows.length) >= BigInt(page.total)} onClick={() => void run('Loading rows…', () => loadRows(database, table, page.offset + page.limit))}><ChevronRight size={17} /></button><button className="icon-button" aria-label="Refresh rows" disabled={blocked} onClick={() => void run('Refreshing rows…', () => loadRows(database, table, page.offset))}><RefreshCw size={14} /></button></div></div>
-          </> : pane === 'structure' && page ? <>
-            <div className="db-row-tools"><p className="db-hint">{page.key.length ? `Row identity: ${page.key.join(', ')}` : 'No safe row identity found.'}</p><div className="db-actions"><button type="button" className="secondary" disabled={blocked || !structure?.sql} onClick={() => { if (structure?.sql) setTableSql({ table, sql: structure.sql }); }}><Code2 size={14} />Table SQL</button><button className="secondary" disabled={blocked || !writable} onClick={() => begin('add_column')}><Plus size={14} />Column</button></div></div>
-            <div className="db-grid-scroll" tabIndex={0} role="region" aria-label="Table structure"><table className="db-grid"><thead><tr><th>Column</th><th>Type</th><th>NULL</th><th>Default</th><th>Attributes</th><th>Actions</th></tr></thead><tbody>{page.columns.map(c => <tr key={c.name}><td>{c.name}</td><td>{c.type}</td><td>{c.nullable ? 'Yes' : 'No'}</td><td>{cell(c.defaultValue)}</td><td>{[c.columnKey, c.extra, c.generated ? 'generated' : ''].filter(Boolean).join(' · ') || '—'}</td><td className="db-actions-cell"><div className="db-row-actions"><button className="icon-button" title={`Edit column ${c.name}`} aria-label={`Edit column ${c.name}`} disabled={blocked || !writable || sqlite || !editableColumn(c)} onClick={() => begin('change_column', undefined, c)}><Pencil size={14} /></button><button className="icon-button db-icon-danger" title={`Delete column ${c.name}`} aria-label={`Delete column ${c.name}`} disabled={blocked || !writable || (sqlite && c.columnKey === 'PRI')} onClick={() => begin('drop_column', undefined, c)}><Trash2 size={14} /></button></div></td></tr>)}</tbody></table></div>
+          </> : pane === 'structure' && schema ? <>
+            <div className="db-row-tools"><p className="db-hint">{schema.key.length ? `Row identity: ${schema.key.join(', ')}` : 'No safe row identity found.'}</p><div className="db-actions"><button type="button" className="secondary" disabled={blocked || !structure?.sql} onClick={() => { if (structure?.sql) setTableSql({ table, sql: structure.sql }); }}><Code2 size={14} />Table SQL</button><button className="secondary" disabled={blocked || !writable} onClick={() => begin('add_column')}><Plus size={14} />Column</button></div></div>
+            <div className="db-grid-scroll" tabIndex={0} role="region" aria-label="Table structure"><table className="db-grid"><thead><tr><th>Column</th><th>Type</th><th>NULL</th><th>Default</th><th>Attributes</th><th>Actions</th></tr></thead><tbody>{schema.columns.map(c => <tr key={c.name}><td>{c.name}</td><td>{c.type}</td><td>{c.nullable ? 'Yes' : 'No'}</td><td>{cell(c.defaultValue)}</td><td>{[c.columnKey, c.extra, c.generated ? 'generated' : ''].filter(Boolean).join(' · ') || '—'}</td><td className="db-actions-cell"><div className="db-row-actions"><button className="icon-button" title={`Edit column ${c.name}`} aria-label={`Edit column ${c.name}`} disabled={blocked || !writable || sqlite || !editableColumn(c)} onClick={() => begin('change_column', undefined, c)}><Pencil size={14} /></button><button className="icon-button db-icon-danger" title={`Delete column ${c.name}`} aria-label={`Delete column ${c.name}`} disabled={blocked || !writable || (sqlite && c.columnKey === 'PRI')} onClick={() => begin('drop_column', undefined, c)}><Trash2 size={14} /></button></div></td></tr>)}</tbody></table></div>
             <p className="db-hint">{sqlite ? 'Use SQL for foreign-key changes, column renames and type changes. Column deletion requires SQLite 3.35 or newer; dependent constraints may prevent it.' : 'Foreign-key changes, engine changes, and advanced column definitions are available through SQL or phpMyAdmin.'}</p>
-            {structure && <SchemaDetails structure={structure} database={database} sqlite={sqlite} writable={!!writable} blocked={blocked} canCreate={indexableColumns(page.columns, sqlite).length > 0} onCreate={() => begin('create_index')} onRemove={index => begin('drop_index', undefined, undefined, index)} onForeignKeys={() => setForeignKeyExamples('structure')} />}
+            {structure && <SchemaDetails structure={structure} database={database} sqlite={sqlite} writable={!!writable} blocked={blocked} canCreate={indexableColumns(schema.columns, sqlite).length > 0} onCreate={() => begin('create_index')} onRemove={index => begin('drop_index', undefined, undefined, index)} onForeignKeys={() => setForeignKeyExamples('structure')} />}
           </> : pane === 'query' ? <div className="db-query">
             <div className="db-query-heading"><label htmlFor="db-sql">SQL for <strong>{sqlite ? fileName(database) : database}</strong></label><HelpTip label="SQL query help"><p>SQL changes run immediately. Cancel cannot undo completed statements.</p><p>Results show up to 200 rows per statement.{!sqlite && ' SELECT without a LIMIT is capped at 201.'} Use LIMIT and OFFSET to see more.</p><p>{sqlite ? 'Run up to ten statements and 1 MiB of SQL at once. Finish transactions within the same run. SQL changes do not create automatic backups.' : 'All statements run; only the first ten result sets are displayed. Finish transactions with COMMIT or ROLLBACK in the same run. Import full SQL dumps through Database actions → Import SQL file.'}</p></HelpTip></div><textarea ref={editor} id="db-sql" value={sql} disabled={blocked} onChange={e => setSql(e.target.value)} rows={8} spellCheck={false} onKeyDown={e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !blocked && sql.trim()) { e.preventDefault(); void runQuery(); } }} />
             <div className="db-row-tools"><button className="primary" disabled={blocked || !sql.trim()} onClick={() => void runQuery()}>Run selection / all</button><span className="db-hint">⌘ / Ctrl + Enter</span>{history.length > 0 && <select aria-label="Query history" value="" disabled={blocked} onChange={e => setSql(e.target.value)}><option value="">Recent queries (this session)</option>{history.map((text, i) => <option key={i} value={text}>{text.slice(0, 70)}</option>)}</select>}</div>
@@ -440,9 +469,9 @@ export default function DataBrowser({ ready, busy: appBusy, start, open }: { rea
       {needsName && <label>{edit.kind.includes('database') ? 'Database name' : 'Table name'}<input required maxLength={64} value={name} onChange={e => setName(e.target.value)} /></label>}
       {edit.kind === 'rename_database' && <p>Only empty databases can be renamed. For a populated database, export it, create a new database, and import it into the new database. Update your project’s connection settings afterward.</p>}
       {edit.kind === 'create_table' && <div className="db-new-columns"><div className="db-actions"><button type="button" className="secondary" onClick={() => setForeignKeyExamples('create')}><Link2 size={14} />Foreign keys</button></div>{definitions.map((definition, index) => <section className="db-column-card" key={index}><h3>Column {index + 1}</h3><ColumnFields sqlite={sqlite} value={definition} onChange={value => setDefinitions(previous => previous.map((c, i) => i === index ? value : c))} /><button type="button" className="db-danger-text" disabled={definitions.length === 1} onClick={() => setDefinitions(previous => previous.filter((_, i) => i !== index))}>Remove column</button></section>)}<button type="button" className="secondary" onClick={() => setDefinitions(previous => [...previous, { ...newColumn('', sqlite), ...(sqlite ? { type: 'TEXT' } : {}) }])} disabled={definitions.length >= 100}><Plus size={14} />Add column</button></div>}
-      {columnForm && <><ColumnFields sqlite={sqlite} adding={edit.kind === 'add_column'} value={definitions[0]} existing={edit.kind === 'change_column'} hasPrimary={edit.kind === 'add_column' && (sqlite || !!page?.columns.some(c => c.columnKey === 'PRI'))} onChange={value => setDefinitions([value])} />{edit.kind === 'change_column' && <p>Changing type or length can alter existing values. A database backup is saved first. Primary keys are preserved; manage indexes in SQL.</p>}</>}
+      {columnForm && <><ColumnFields sqlite={sqlite} adding={edit.kind === 'add_column'} value={definitions[0]} existing={edit.kind === 'change_column'} hasPrimary={edit.kind === 'add_column' && (sqlite || !!schema?.columns.some(c => c.columnKey === 'PRI'))} onChange={value => setDefinitions([value])} />{edit.kind === 'change_column' && <p>Changing type or length can alter existing values. A database backup is saved first. Primary keys are preserved; manage indexes in SQL.</p>}</>}
       {(edit.kind === 'insert' || edit.kind === 'update') && page && <RowFields columns={page.columns} original={edit.row} largeFields={edit.largeFields} readCell={cellReader(database, table, source, edit.rowRef)} onLoadingChange={setFieldLoading} onChange={setValues} />}
-      {edit.kind === 'create_index' && page && <IndexFields value={indexDefinition} table={table} columns={indexableColumns(page.columns, sqlite)} onChange={setIndexDefinition} />}
+      {edit.kind === 'create_index' && schema && <IndexFields value={indexDefinition} table={table} columns={indexableColumns(schema.columns, sqlite)} onChange={setIndexDefinition} />}
       {destructive && <><p>{edit.kind === 'delete' ? 'Delete this row permanently? The original values will be checked before deletion.' : edit.kind === 'drop_index' ? `Remove index “${target}”? Rows are kept.${edit.index?.unique ? ' This stops enforcing uniqueness through this index.' : ''} A ${sqlite ? 'SQLite' : 'SQL'} backup of this database will be saved first.` : `Delete “${target}” permanently? A ${sqlite ? 'SQLite' : 'SQL'} backup of this database will be saved first. Related application code may need changes.`}</p>{edit.kind !== 'delete' && <label>Type {target} to confirm<input autoComplete="off" value={confirmation} onChange={e => setConfirmation(e.target.value)} required /></label>}</>}
     </Dialog>}
     {tableSql && <Dialog title="Table SQL" busy={false} onClose={() => setTableSql(null)} onSubmit={() => {}} showSubmit={false} cancel="Close"><SqlBlock title={tableSql.table} sql={tableSql.sql} copyLabel="Copy table SQL" /></Dialog>}

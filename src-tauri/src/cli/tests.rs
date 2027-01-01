@@ -11,6 +11,15 @@ struct Fixture {
 }
 
 #[test]
+fn lightweight_health_matches_full_service_status() {
+    let fixture = Fixture::new();
+    let mut client = Client::new(fixture.layout.clone()).unwrap();
+    let health: Vec<crate::manager::ServiceStatus> = client.call(Request::Health).unwrap();
+    assert!(!health.is_empty());
+    assert!(client.snapshot().unwrap().services == health);
+}
+
+#[test]
 fn concurrent_installation_probes_do_not_look_like_an_update() {
     let fixture = Fixture::new();
     fixture.layout.initialize().unwrap();

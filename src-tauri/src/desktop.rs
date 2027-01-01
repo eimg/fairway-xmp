@@ -55,7 +55,9 @@ type Shared = Arc<Mutex<crate::startup::Startup>>;
 #[derive(Default)]
 struct DesktopControl {
     lifecycle: Lifecycle,
+    image_jobs: Mutex<std::collections::HashMap<String, Box<dyn FnOnce() + Send>>>,
     monitor_stopped: AtomicBool,
+    last_snapshot: Mutex<Option<Snapshot>>,
     #[cfg(any(target_os = "macos", windows))]
     node_installations: crate::node_tools::Installations,
 }
@@ -85,6 +87,16 @@ impl Drop for DesktopOperation {
     }
 }
 
+fn mark_tray_busy(app: &tauri::AppHandle) {
+    // A failed immediate refresh must not leave the tray disabled forever.
+    if let Ok(mut last) = app.state::<DesktopControl>().last_snapshot.lock() {
+        *last = None;
+    }
+    if let Some(tray) = app.try_state::<NativeTray>() {
+        let _ = tray.set_busy(false);
+    }
+}
+
 fn begin_operation(app: &tauri::AppHandle, label: &str) -> Result<DesktopOperation> {
     let operation = app.state::<DesktopControl>().lifecycle.begin()?;
     let reserved = {
@@ -99,9 +111,7 @@ fn begin_operation(app: &tauri::AppHandle, label: &str) -> Result<DesktopOperati
             false
         }
     };
-    if let Some(tray) = app.try_state::<NativeTray>() {
-        let _ = tray.set_busy(false);
-    }
+    mark_tray_busy(app);
     let _ = app.emit("fairway-operation-started", label);
     Ok(DesktopOperation {
         operation: Some(operation),
@@ -140,6 +150,9 @@ fn publish_status(app: &tauri::AppHandle, snapshot: &Snapshot) {
     let control = app.state::<DesktopControl>();
     if let Some(tray) = app.try_state::<NativeTray>() {
         let _ = tray.refresh(snapshot, &control.lifecycle);
+    }
+    if let Ok(mut last) = control.last_snapshot.lock() {
+        *last = Some(snapshot.clone());
     }
     let _ = app.emit("fairway-status", snapshot);
 }
@@ -414,7 +427,7 @@ async fn terminal_read(
     id: String,
 ) -> Result<crate::terminal::TerminalOutput> {
     tauri::async_runtime::spawn_blocking(move || {
-        app.state::<crate::terminal::Terminals>().read(&id)
+        app.state::<crate::terminal::Terminals>().wait_read(&id)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -497,8 +510,38 @@ async fn mail_inbox(
 }
 
 #[tauri::command]
-async fn load_mail_image(url: String) -> Result<String> {
-    crate::mail_images::load(&url).await
+async fn load_mail_image(
+    state: State<'_, DesktopControl>,
+    id: String,
+    url: String,
+) -> Result<String> {
+    let task = {
+        let mut jobs = state
+            .image_jobs
+            .lock()
+            .map_err(|_| "Image queue unavailable.")?;
+        if jobs.len() >= 16 || jobs.contains_key(&id) {
+            return Err("Image queue busy.".into());
+        }
+        let task = tauri::async_runtime::spawn(async move { crate::mail_images::load(&url).await });
+        let abort = task.inner().abort_handle();
+        jobs.insert(id.clone(), Box::new(move || abort.abort()));
+        task
+    };
+    let result = task.await;
+    if let Ok(mut jobs) = state.image_jobs.lock() {
+        jobs.remove(&id);
+    }
+    result.map_err(|_| "Image request canceled.")?
+}
+
+#[tauri::command]
+fn cancel_mail_image(state: State<'_, DesktopControl>, id: String) {
+    if let Ok(mut jobs) = state.image_jobs.lock() {
+        if let Some(abort) = jobs.remove(&id) {
+            abort();
+        }
+    }
 }
 
 #[tauri::command]
@@ -1151,9 +1194,7 @@ async fn install_update(
         app: app.clone(),
         reserved: true,
     };
-    if let Some(tray) = app.try_state::<NativeTray>() {
-        let _ = tray.set_busy(false);
-    }
+    mark_tray_busy(&app);
     let _ = app.emit("fairway-operation-started", "Preparing update…");
     let _installation = app.state::<DesktopControl>().lifecycle.begin_install()?;
     let _ = app.emit(
@@ -1416,6 +1457,7 @@ pub fn run() {
             }
             let handle = app.handle().clone();
             let state = handle.state::<Shared>().inner().clone();
+            let mut tick = 0u8;
             std::thread::spawn(move || loop {
                 let control = handle.state::<DesktopControl>();
                 if control.monitor_stopped.load(Ordering::SeqCst) {
@@ -1424,9 +1466,23 @@ pub fn run() {
                 // Native monitoring keeps working when the hidden webview is
                 // throttled. Never hold the manager lock while updating menus.
                 if !control.lifecycle.busy() {
-                    let snapshot = state.try_lock().ok().and_then(|mut startup| startup.manager.as_mut().and_then(|m| m.snapshot().ok()));
+                    // Check service exits on every tick. Recheck sites, runtime and
+                    // PATH every 15 seconds, or immediately for pending approvals.
+                    tick = (tick + 1) % 6;
+                    let snapshot = state.try_lock().ok().and_then(|mut startup| {
+                        let m = startup.manager.as_mut()?;
+                        if tick != 1 && !m.domains_approval_pending {
+                            let health: Vec<crate::manager::ServiceStatus> = m.call(crate::cli::Request::Health).ok()?;
+                            if control.last_snapshot.lock().is_ok_and(|last| last.as_ref().is_some_and(|previous| previous.services == health)) {
+                                return None;
+                            }
+                        }
+                        m.snapshot().ok()
+                    });
                     if let Some(snapshot) = snapshot {
-                        publish_status(&handle, &snapshot);
+                        if !control.last_snapshot.lock().is_ok_and(|last| last.as_ref() == Some(&snapshot)) {
+                            publish_status(&handle, &snapshot);
+                        }
                         #[cfg(all(target_os = "macos", feature = "native-macos-hosts"))]
                         if snapshot.domains_approval_pending {
                             resume_approved_addresses(&handle, &state);
@@ -1458,6 +1514,7 @@ pub fn run() {
             cancel_data_browser,
             mail_inbox,
             load_mail_image,
+            cancel_mail_image,
             save_mail_attachment,
             service_action,
             save_settings,

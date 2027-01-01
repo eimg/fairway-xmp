@@ -145,7 +145,10 @@ fn main() -> Result<(), String> {
     let layout = Layout::at(
         root.join("Student May's home 日本"),
         root.join("data"),
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/runtime"),
+        std::env::args_os()
+            .nth(2)
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/runtime")),
     );
     let mut manager = Manager::new(layout)?;
     let listeners: Vec<_> = (0..6)
@@ -194,6 +197,10 @@ fn main() -> Result<(), String> {
             assert_eq!(first["rows"][0]["amount"], "12.5000");
             assert_eq!(first["rows"][0]["name"], name);
             assert!(first["rows"][0]["note"].is_null());
+            let opened = call(l, json!({"op":"browse","database":db,"table":"students"}))?;
+            assert_eq!(opened["database"], db);
+            assert_eq!(opened["page"]["rows"], first["rows"]);
+            assert_eq!(opened["structure"]["key"], first["key"]);
             let original = first["rows"][0].clone();
             call(
                 l,
