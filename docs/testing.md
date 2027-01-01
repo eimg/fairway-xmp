@@ -123,3 +123,21 @@ not change the switch. Test Launch Fairway XMP at login independently, approval
 or disabling in OS settings, login background launch, and uninstall cleanup.
 Windows compilation and interactive device checks may be performed separately;
 Linux has no startup preference controls.
+
+## Classroom and recovery checks for 1.0.0
+
+Use disposable profiles. Both native database examples take a fresh test directory as the first argument and an optional prepared runtime directory as the second. Omit the runtime argument to exercise the packaged runtime. The SQLite example covers all PHP branches present in that runtime.
+
+```sh
+cargo run --locked --manifest-path src-tauri/Cargo.toml --no-default-features --example data_browser_smoke -- ./artifacts/mysql-class-check
+cargo run --locked --manifest-path src-tauri/Cargo.toml --no-default-features --example sqlite_browser_smoke -- ./artifacts/sqlite-class-check
+```
+
+The MySQL check exercises separate grants for similarly named databases, denied cross-project reads and imports, a trial import on a separate server, scheduling, verification, restore with services stopped, and a read through restored views and routines. It also verifies the trigger effect and disabled event. The Rust recovery unit tests simulate a failed directory switch, an interrupted move, a damaged file and a mismatched MySQL family. The browser suite exercises application state against simulated IPC.
+
+For each packaged platform, check the following before distribution.
+
+1. Open a real assignment folder in a fresh profile. Confirm the suggested site, repair a port conflict, and time the first successful PHP response. Reopen it and check the existing database.
+2. Compare first-page and table-change median and p95 click-to-rows latency. Include a 50-row BLOB fixture. Confirm one browse request on table selection and verify that stale edits are blocked after another writer changes the tail of a field.
+3. Leave Terminal visible and hidden for a minute each. Count idle reads, check key-to-echo latency and verify that a large build drains without dropped output or unbounded memory.
+4. On Windows, repeat mixed-script backup and restore with both system code-page settings. Verify publisher identity if configured and verify updater signatures on the final installer. On macOS, test the signed application with the system WebView and confirm pending site-address approval still resumes.

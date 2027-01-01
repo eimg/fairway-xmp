@@ -2,6 +2,16 @@
 
 Past entries record released changes; they are not current development or release restrictions. See [Build and release](docs/build-and-release.md) for the current process.
 
+## 1.0.0 — Unreleased
+
+- Check an assignment folder and share a portable classroom recipe. Review proposed site settings, port changes and project-specific MySQL credentials.
+- Run SQL, imports and row operations under a database-specific account. Preview imports on an empty local server. Existing global teaching grants require explicit retirement.
+- Open a table in one request, keep drafts per database, retain the page after edits and read large SQLite cells in chunks. Full-value checks guard against stale edits.
+- Schedule full backups, copy them to another drive and verify them on a separate MySQL instance. Confirm a full recovery with services stopped. Fairway retains the previous data directory.
+- Start remaining services, reduce idle terminal polling and separate service health checks from slower metadata refreshes.
+- Block remote email images until an origin is approved for that message.
+- Add Windows UTF-8 client checks and optional Authenticode signing before updater signing.
+
 ## 0.2.2 — 2026-12-24
 
 - Update PHP to 8.2.37, 8.3.38, 8.4.29, 8.5.14 and 8.6.1. PHP 8.5 remains the default for websites, the CLI and Composer.

@@ -12,7 +12,17 @@ Fairway's SQL backups contain student databases, tables, views, routines, events
 
 Each export gets a unique name. A failed export is reported as an error and its partial file is removed; a previous backup is kept. Concurrent application operations are serialized. Database dumps have a 15-minute deadline. Explicit Quit cancels a manual desktop backup before stopping services; cancellation stops the dump client, preserving MySQL and earlier backups. Completed backup contents and their published filenames are flushed before success is reported. SQLite backups likewise use an unfinished `.partial` file until publication succeeds.
 
-## Restore a full backup
+## Verify and recover in 1.0.0
+
+Open **Backups** to see full SQL dumps, individual exports, SQLite snapshots and physical upgrade folders. Use **Copy to folder** for a completed file. Copy an entire physical backup folder with its instructions. Files can contain private data. Copies kept elsewhere need the manual path below.
+
+- Automatic backups are off by default. A running supervisor checks every minute. Backups run when MySQL is ready and the interval has elapsed. `fairway backups schedule 1 7` keeps seven daily copies. Use 7 for weekly or 0 to disable. Retention accepts 0 for unlimited or 3, 7, 14 or 30. Only unchanged scheduled files are eligible for removal.
+- Choose **Verify** for a full backup recorded locally by this installation. Fairway checks its SHA-256 digest and MySQL family, loads it on another loopback port with events disabled, compares database names and verifies the generated project logins. Verification needs space for a second database directory. It checks that the dump loads, without testing application behavior or authenticating an unknown file.
+- Review the database list. Save newer work separately. Stop all services, choose **Restore**, and type the entire backup filename. Fairway stages the dump again and switches directories only after a successful import and shutdown. It keeps the previous database under `recovery/previous-…`. An interrupted directory move is checked on startup. Start MySQL and test your projects. Custom users, grants and legacy global permissions are excluded. Check any objects that require custom definers.
+- The CLI sequence is `fairway backups list`, `fairway backups verify FILENAME`, `fairway stop all`, `fairway backups restore FILENAME --yes`, then `fairway start mysql`. Use the filename from the list, without its directory.
+- Use Browse Data for individual database imports. Open a SQLite copy as a separate file. For a backup from another installation, use the manual procedure only with a trusted file and a separate, empty profile. A manual import into an existing database can overwrite current work.
+
+## Manual full recovery
 
 Use the same MySQL family that produced the backup, normally the current Fairway installation. Start MySQL and close applications that write to these databases. Before importing over existing databases, back up their current contents and copy that backup somewhere safe: the SQL dump can replace tables with matching names.
 

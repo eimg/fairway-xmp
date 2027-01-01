@@ -11,6 +11,8 @@ import GuideLink from './GuideLink';
 import PhpSettingsCard from './PhpSettings';
 import LoginSettings from './LoginSettings';
 import NodeTools from './NodeTools';
+import { Backups, Setup } from './Classroom';
+import { Archive, FolderSearch } from 'lucide-react';
 import DataBrowser from './data/DataBrowser';
 import SitesPage from './SitesPage';
 import MailPage from './MailPage';
@@ -34,9 +36,9 @@ const meta = {
   mail: { name: 'Mail', description: 'Catches emails your apps send', icon: Mail, version: 'mailpit', color: 'teal' },
 } as const;
 
-type View = 'environment' | 'projects' | 'mail' | 'settings' | 'updates' | 'data' | 'terminal' | 'logs';
+type View = 'backups' | 'setup' | 'environment' | 'projects' | 'mail' | 'settings' | 'updates' | 'data' | 'terminal' | 'logs';
 const viewTitle: Record<View, string> = {
-  environment: 'Environment',
+  environment: 'Environment', setup: 'Project setup', backups: 'Backups',
   projects: 'Manage Sites',
   mail: 'View Mail',
   settings: 'Settings',
@@ -350,9 +352,11 @@ function AppContent() {
           <button className={view === 'logs' ? 'nav-item active' : 'nav-item'} title={foldTitle('Logs')} onClick={() => setView('logs')}><ScrollText size={18} /><span className="nav-label">Logs</span></button>
         </div>
         <div className="nav-group" role="group" aria-label="Tools">
+          <button className={view === 'setup' ? 'nav-item active' : 'nav-item'} title={foldTitle('Project setup')} onClick={() => setView('setup')}><FolderSearch size={18} /><span className="nav-label">Project setup</span></button>
           <button className={view === 'projects' ? 'nav-item active' : 'nav-item'} title={foldTitle('Manage Sites')} onClick={() => setView('projects')}><AppWindow size={18} /><span className="nav-label">Manage Sites</span></button>
           <button className={view === 'mail' ? 'nav-item active' : 'nav-item'} title={foldTitle('View Mail')} onClick={() => setView('mail')}><Mail size={18} /><span className="nav-label">View Mail</span></button>
           {dataBrowserAvailable && <button className={view === 'data' ? 'nav-item active' : 'nav-item'} title={foldTitle('Browse Data')} disabled={!!busy && !databaseBusy} onClick={() => setView('data')}><Database size={18} /><span className="nav-label">Browse Data</span></button>}
+          <button className={view === 'backups' ? 'nav-item active' : 'nav-item'} disabled={!!busy} title={foldTitle('Backups')} onClick={() => setView('backups')}><Archive size={18} /><span className="nav-label">Backups</span></button>
         </div>
         <div className="nav-group nav-group-app" role="group" aria-label="App">
           <button className={view === 'settings' ? 'nav-item active' : 'nav-item'} title={foldTitle('Settings')} onClick={() => setView('settings')}><Settings2 size={18} /><span className="nav-label">Settings</span></button>
@@ -388,8 +392,19 @@ function AppContent() {
 
         <div hidden={view !== 'logs'}><RecoveryBoundary onError={maximized === 'logs' ? restoreWorkspace : undefined} name="Logs"><LogsPage active={view === 'logs'} busy={!!busy} services={data.services} projects={data.projects} request={logRequest} openFolder={() => open('logs')} /></RecoveryBoundary></div>
 
+        {view === 'backups' && <Backups data={data} busy={!canControl || !!busy} run={run} start={() => serviceAction('start','mysql')} open={() => open('backups')} />}
+        {view === 'setup' && <Setup data={data} busy={!canControl || !!busy} run={run} start={() => serviceAction('start','mysql')}
+          settings={() => setView('settings')} register={project => {
+            const existing = data.projects.find(site => site.root === project.root);
+            setProjectForm(existing ? { ...existing, previous: existing.domain, domainEdited: true, error: null } :
+              { name: project.name, domain: suggestDomain(project.name), domainEdited: false, root: project.root, indexFallback: project.recipe.frontController, previous: null, https: false, error: null });
+          }} />}
         {view === 'environment' && <>
-          <div className="page-heading"><div><h1>Environment</h1><p>Start and stop local services.</p></div><button className="primary" disabled={anyRunning ? !canControl || !!busy : !usable} onClick={() => serviceAction(anyRunning ? 'stop_all' : 'start_all')}>{busy ? <LoaderCircle className="spin" size={16} /> : anyRunning ? <Square size={14} /> : <Play size={15} fill="currentColor" />}{anyRunning ? 'Stop all' : 'Start all'}</button></div>
+          <div className="page-heading"><div><h1>Environment</h1><p>Start and stop local services.</p></div><div className="service-actions">
+            {anyRunning && data.services.some(s => s.id !== 'phpmyadmin' && !s.running && (s.id !== 'mail' || data.mailAvailable)) && <button className="secondary" disabled={!usable} onClick={() => serviceAction('start_all')}>Start remaining</button>}
+            <button className="primary" disabled={anyRunning ? !canControl || !!busy : !usable} onClick={() => serviceAction(anyRunning ? 'stop_all' : 'start_all')}>{busy ? <LoaderCircle className="spin" size={16} /> : anyRunning ? <Square size={14} /> : <Play size={15} fill="currentColor" />}{anyRunning ? 'Stop all' : 'Start all'}</button></div></div>
+          {(notice?.kind === 'error' && /port/i.test(notice.text) || data.services.some(s => /port .*in use|port .*unavailable/i.test(s.message ?? ''))) &&
+            <button className="secondary" onClick={() => setView('setup')}>Review port conflicts</button>}
           <div className="section-heading"><h2>Services <span>5</span></h2><span className="stack-status"><span className={`status-dot ${allReady ? 'running' : ''}`} />{allReady ? 'All services ready' : anyRunning ? 'Environment partially running' : 'All services stopped'}</span></div>
           <div className="services-grid">{(['nginx', 'php', 'mysql', 'phpmyadmin', 'mail'] as ServiceId[]).map(id => {
             const service = data.services.find(s => s.id === id)!;
@@ -407,7 +422,7 @@ function AppContent() {
             </section>
             <section className="reference-card connection-card"><div className="card-title"><h2><Database size={17} />Database connection</h2><button className="icon-button" title="Copy database environment settings" aria-label="Copy database environment settings" onClick={() => { void copy(connection, 'database'); }}>{copied === 'database' ? <Check size={16} /> : <Clipboard size={16} />}</button></div><dl><div><dt>Host</dt><dd>127.0.0.1<span className="port-inline">:{data.ports.mysql}</span></dd></div><div><dt>Database</dt><dd>fairway</dd></div><div><dt>Username / password</dt><dd>fairway / fairway</dd></div></dl><div className="reference-actions"><button className="text-link" disabled={!data.services.find(s => s.id === 'mysql')?.ready || !!busy} onClick={() => { void run('Backing up databases…', async () => { const path = await invoke<string>('backup_database'); setNotice({ kind: 'success', text: `Database backup saved: ${path}` }); }); }}><Download size={14} />Back up databases</button></div></section>
           </div>
-          <footer className="content-footer"><button onClick={() => setView('settings')}>Configure environment<Settings2 size={13} /></button></footer>
+          <footer className="content-footer"><button onClick={() => setView('setup')}>Set up a project<FolderSearch size={13} /></button><button onClick={() => setView('settings')}>Configure environment<Settings2 size={13} /></button></footer>
         </>}
 
         {view === 'projects' && <RecoveryBoundary name="Sites"><SitesPage data={data} busy={!!busy} copied={copied}

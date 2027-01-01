@@ -67,11 +67,11 @@ def record(target, directory, artifact, lifecycle, output, signing="unsigned"):
         raise ValueError('Expected exactly one versioned candidate installer')
     if evidence.get('installer') != installers[0] or evidence.get('installerSha256') != files[installers[0]]['sha256']:
         raise ValueError('Candidate installer differs from the file used by the lifecycle test')
-    data = {'schema': 1, 'target': target, 'version': version, 'commit': commit, 'signed': signing == 'apple-notarized', 'signing': signing,
+    data = {'schema': 1, 'target': target, 'version': version, 'commit': commit, 'signed': signing in ('apple-notarized','authenticode'), 'signing': signing,
             'artifact': artifact, 'relatedArtifacts': [f'fairway-xmp-linux-x86_64-{version}-sources'] if target == 'linux-x86_64' else [], 'installer': installers[0], 'files': files, 'runtime': runtime, 'lifecycle': evidence,
             'run': f"{os.environ.get('GITHUB_SERVER_URL', '')}/{os.environ.get('GITHUB_REPOSITORY', '')}/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}"}
     if signing != 'unsigned':
-        if (target == 'macos-arm64' and signing != 'apple-notarized') or (target == 'windows-x64' and signing != 'updater-only') or target == 'linux-x86_64':
+        if (target == 'macos-arm64' and signing != 'apple-notarized') or (target == 'windows-x64' and signing not in ('updater-only', 'authenticode')) or target == 'linux-x86_64':
             raise ValueError('Invalid signing policy for target')
         updater = f'fairway-xmp-{version}-macos-arm64.app.tar.gz' if target == 'macos-arm64' else installers[0]
         if updater not in files or updater + '.sig' not in files:
@@ -96,7 +96,7 @@ def assemble(inputs, output, require_updater=False):
         if candidate['version'] != version or candidate['commit'] != commit or candidate['runtime'] != runtime or candidate['lifecycle']['status'] != 'passed':
             raise ValueError('Candidate versions, source, runtime or lifecycle results disagree')
     if require_updater:
-        if by_target['macos-arm64'].get('signing') != 'apple-notarized' or by_target['windows-x64'].get('signing') != 'updater-only':
+        if by_target['macos-arm64'].get('signing') != 'apple-notarized' or by_target['windows-x64'].get('signing') not in ('updater-only', 'authenticode'):
             raise ValueError('Release candidates require signed/notarized Mac builds and signed Windows updates')
         for target in ('macos-arm64', 'windows-x64'):
             if not by_target[target].get('updater') or by_target[target]['lifecycle'].get('updater', {}).get('status') != 'passed':
@@ -106,7 +106,9 @@ def assemble(inputs, output, require_updater=False):
             # failure diagnostics, not a passing visual-review artifact.
             'uiSmoke': {'workflow': 'ui-smoke.yml'},
             'signing': {target: by_target[target].get('signing', 'unsigned') for target in TARGETS},
-            'knownLimitations': ['Windows installer has no Authenticode signature; first downloads can show SmartScreen. Linux updates are manual.' if require_updater else 'Unsigned installers; manual updates.', 'Windows MySQL requires ANSI-compatible filesystem paths or existing short-name aliases; see docs/data-browser.md.', 'Windows non-UTF-8 system code pages require ASCII identifiers for MySQL CLI backup/export; a failed pre-update backup blocks installation and preserves data/services. See docs/data-browser.md.'],
+            'knownLimitations': ['Linux updates are manual.',
+                                 'Windows MySQL server paths still require ANSI-compatible paths or short aliases. See docs/data-browser.md.']
+                                + ([] if by_target['windows-x64'].get('signing') == 'authenticode' else ['Windows installer has no Authenticode signature.']),
             'candidates': by_target}
     write(output, data)
     return data
@@ -128,7 +130,7 @@ def main():
     task = commands.add_parser('record')
     for name in ('target', 'directory', 'artifact', 'lifecycle', 'output'):
         task.add_argument('--' + name, required=True)
-    task.add_argument('--signing', choices=('unsigned', 'apple-notarized', 'updater-only'), default='unsigned')
+    task.add_argument('--signing', choices=('unsigned', 'apple-notarized', 'updater-only', 'authenticode'), default='unsigned')
     task = commands.add_parser('assemble')
     task.add_argument('--require-updater', action='store_true')
     task.add_argument('--inputs', required=True); task.add_argument('--output', required=True)

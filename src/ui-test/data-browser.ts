@@ -23,7 +23,17 @@ export function resetData() {
 }
 resetData();
 export function cancelData(id: string) { jobs.get(id)?.(); }
-export async function databaseRequest(id: string, r: Record<string, unknown>) {
+export async function databaseRequest(id: string, r: Record<string, unknown>): Promise<unknown> {
+  if (r.op === 'browse') {
+    const call = (op: string, extra = {}) => databaseRequest(id, { ...r, op, ...extra });
+    const { databases } = await call('databases') as { databases: string[] };
+    const database = databases.includes(String(r.database)) ? String(r.database) : databases[0];
+    const tables = database ? (await call('tables', { database }) as {tables: {name: string; kind: string}[]}).tables : [];
+    const table = tables.find((t: {name: string}) => t.name === r.table)?.name ?? tables[0]?.name ?? '';
+    return { databases, database: database ?? '', tables, table, ...(table ? {
+      page: await call('rows', { database, table }), structure: await call('structure', { database, table }),
+    } : {}) };
+  }
   await new Promise<void>((resolve, reject) => {
     const timer = window.setTimeout(() => { jobs.delete(id); resolve(); }, String(r.sql ?? '').toLowerCase().includes('sleep(') ? 15000 : 60);
     jobs.set(id, () => { clearTimeout(timer); jobs.delete(id); reject(new Error('Database request canceled or timed out. Completed SQL statements are not undone; refresh to check the current data.')); });
@@ -35,11 +45,14 @@ export async function databaseRequest(id: string, r: Record<string, unknown>) {
   if (sqlite && op === 'databases') return { databases: [path] };
   if (sqlite && op === 'backup') return { message: 'SQLite backup saved: /Users/Student May/Fairway/backups/sqlite-ui-test.sqlite' };
   if (op === 'databases') return { databases: Object.keys(schemas).sort() };
+  if (op === 'teaching_access') return { legacy: !r.retire, message: 'Simulated grants updated.' };
+  if (op === 'project_access' && schemas[db]) return { database: db, user: 'test_user', password: 'test_only', port: 13306 };
   if (op === 'create_database') { if (schemas[db]) throw new Error('Database already exists.'); schemas[db] = {}; return { message: 'Database created.' }; }
   const schema = sqlite ? sqliteSchemas[db] : schemas[db]; if (!schema) throw new Error('Unknown database. Refresh the database list.');
   if (op === 'drop_database') { delete schemas[db]; return { message: 'Database deleted. A SQL backup was saved first.' }; }
   if (op === 'rename_database') { if (Object.keys(schema).length) throw new Error('Only empty databases can be renamed. Use SQL export/import for a populated database.'); if (schemas[name]) throw new Error('Database already exists.'); schemas[name] = schema; delete schemas[db]; return { message: 'Database renamed. Update project connection settings.' }; }
   if (op === 'tables') return { tables: Object.entries(schema).map(([name, t]) => ({ name, kind: t.kind })) };
+  if (op === 'preview_import') return { database: db, tables: [{name:'students'}] };
   if (op === 'import') { if (r.confirmed !== true || !r.sqlFile) throw new Error('Confirm the SQL import first.'); return { message: `SQL imported into ${db}. Backup saved: /Users/Student May/Library/Application Support/dev.fairway.environment/backups/pre-import.sql` }; }
   if (op === 'export') return { message: 'SQL export saved: /Users/Student May/Library/Application Support/dev.fairway.environment/backups/database-ui-test.sql' };
   if (op === 'query') {
@@ -70,7 +83,7 @@ export async function databaseRequest(id: string, r: Record<string, unknown>) {
     const filtered = target.rows.filter(row => !r.filterColumn || !r.filterValue || (row[String(r.filterColumn)] ?? '').includes(String(r.filterValue)));
     if (r.sort) filtered.sort((a, b) => String(a[String(r.sort)]).localeCompare(String(b[String(r.sort)]), undefined, { numeric: true }) * (r.direction === 'DESC' ? -1 : 1));
     const offset = Number(r.offset ?? 0);
-    return { columns: target.columns, key, kind: target.kind, rows: filtered.slice(offset, offset + 50), total: String(filtered.length), offset, limit: 50 };
+    return { columns: target.columns, key, kind: target.kind, rows: filtered.slice(offset, offset + Number(r.limit ?? 50)), total: String(filtered.length), offset, limit: Number(r.limit ?? 50) };
   }
   if (op === 'rename_table') { if (schema[name]) throw new Error('Table already exists.'); schema[name] = target; delete schema[table]; }
   if (op === 'drop_table') delete schema[table];

@@ -1,11 +1,16 @@
-# Fairway XMP 0.2.2
+# Fairway XMP 1.0.0
 
-- Update PHP to 8.2.37, 8.3.38, 8.4.29, 8.5.14 and 8.6.1. PHP 8.5 remains the default for websites, the CLI and Composer.
-- Update MySQL to 9.7.4.1 LTS, Nginx to 1.30.9, Composer to 2.11.4 and Mailpit to 1.35.1. Keep phpMyAdmin 5.2.3 and fnm 1.39.0.
-- Update the bundled macOS OpenSSL libraries to 3.5.10 and 4.1.1. Pin the Windows Visual C++ redistributable to Microsoft’s versioned download for 14.52.37025.
-- Keep Terminal accessible during database requests and defer the first shell launch until the request finishes.
+Unreleased. The published downloads are still 0.2.2.
 
-Windows Authenticode signing remains deferred; desktop updater payloads retain their existing cryptographic signatures. Mac distribution builds remain Developer ID signed and notarized. Linux updates remain manual.
+- Check an assignment folder and share a portable classroom recipe. Review proposed site settings, port changes and project-specific MySQL credentials.
+- Run SQL, imports and row operations under a database-specific account. Preview imports on an empty local server. Existing global teaching grants require explicit retirement.
+- Open a table in one request, keep drafts per database, retain the page after edits and read large SQLite cells in chunks. Full-value checks guard against stale edits.
+- Schedule full backups, copy them to another drive and verify them on a separate MySQL instance. Confirm a full recovery with services stopped. Fairway retains the previous data directory.
+- Start remaining services, reduce idle terminal polling and separate service health checks from slower metadata refreshes.
+- Block remote email images until an origin is approved for that message.
+- Add Windows UTF-8 client checks and optional Authenticode signing before updater signing.
+
+See [Classroom setup](classroom.md) for migration instructions and [Backup and restore](backup-and-restore.md) for recovery limits.
 
 ## Supported platforms
 
@@ -13,6 +18,6 @@ Windows Authenticode signing remains deferred; desktop updater payloads retain t
 - macOS 15 or later on Apple Silicon.
 - Linux x86_64 with glibc 2.35 or newer.
 
-## Verification
+## Release checks
 
-Published from [candidate run 51416539507](https://github.com/eimg/fairway-xmp/actions/runs/51416539507), commit `bd8e7ca8966b1db244bdb44e97cf69b06fa0c0a0`. Installer lifecycle checks passed on all three platforms. Desktop updater checks passed on macOS and Windows. Linux updates remain manual.
+Before publishing, run installer and upgrade checks on all targets. Verify publisher identity, Unicode exports and recovery on Windows, then verify the signed desktop updates. Linux updates remain manual.

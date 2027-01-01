@@ -464,3 +464,55 @@ fn failed_nginx_control_uses_owned_graceful_signal() {
     assert!(!fixture.manager.processes.contains_key("nginx"));
     assert!(fixture.events().contains("nginx-graceful-fallback"));
 }
+
+#[test]
+fn classroom_recipe_excludes_private_configuration_and_never_overwrites_a_recipe() {
+    let mut fixture = Fixture::new();
+    let project = fixture.root.join("Assignment 日本");
+    fs::create_dir_all(project.join("public")).unwrap();
+    fs::write(project.join("public/index.php"), "<?php exit(1);").unwrap();
+    fs::write(project.join(".env"), "DB_PASSWORD=secret").unwrap();
+    fs::write(
+        project.join("composer.json"),
+        br#"{"require":{"php":"^8.2","ext-json":"*"},"scripts":{"post-install-cmd":"never-run"}}"#,
+    )
+    .unwrap();
+    let request = serde_json::json!({"op":"recipe","path":project});
+    let result = crate::classroom::execute(&mut fixture.manager, request.clone()).unwrap();
+    assert_eq!(result["recipe"]["webRoot"], "public");
+    assert_eq!(result["supports"], true);
+    assert!(crate::classroom::execute(&mut fixture.manager, request).is_err());
+    let contents = fs::read_to_string(project.join("fairway.json")).unwrap();
+    for private in ["secret", "never-run", "Assignment"] {
+        assert!(!contents.contains(private));
+    }
+    let mut malicious = result["recipe"].clone();
+    malicious["seed"] = serde_json::json!("../outside.sql");
+    fs::write(fixture.root.join("outside.sql"), "SELECT 1").unwrap();
+    fs::write(project.join("fairway.json"), malicious.to_string()).unwrap();
+    assert!(crate::classroom::execute(
+        &mut fixture.manager,
+        serde_json::json!({"op":"inspect","path":project})
+    )
+    .is_err());
+}
+
+#[test]
+fn changed_port_suggestion_requires_new_approval() {
+    let mut fixture = Fixture::new();
+    let occupied = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = occupied.local_addr().unwrap().port();
+    fixture.manager.ports.website = port;
+    let plan =
+        crate::classroom::execute(&mut fixture.manager, serde_json::json!({"op":"conflicts"}))
+            .unwrap();
+    assert_ne!(plan["ports"]["website"], port);
+    drop(occupied);
+    assert!(crate::classroom::execute(
+        &mut fixture.manager,
+        serde_json::json!({"op":"repair","ports":plan["ports"]})
+    )
+    .is_err());
+    assert_eq!(fixture.manager.ports.website, port);
+    assert!(!fixture.manager.has_services());
+}

@@ -80,6 +80,9 @@ test('production CSP isolates untrusted mail and routes deliberate web links thr
   // Only the trusted, CSP-hashed interaction bridge remains executable.
   await expect(frame.locator('script')).toHaveCount(1);
   await expect.poll(() => frame.getByAltText('CID image').evaluate(img => (img as HTMLImageElement).naturalWidth)).toBe(1);
+  expect(await page.locator('html').getAttribute('data-image-request')).toBeNull();
+  await page.getByText('Remote images blocked').click();
+  await page.getByRole('button', { name: 'Load images from https://blocked.invalid' }).click();
   await expect(frame.getByAltText('Remote image')).toHaveJSProperty('naturalWidth', 1);
   await expect(page.locator('html')).toHaveAttribute('data-image-request', 'https://blocked.invalid/tracker');
   // CSP blocks email event handlers and nested frame loads even when their

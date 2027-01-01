@@ -38,7 +38,9 @@ Use `--refresh-lock` only when deliberately updating runtime sources; review and
 
 Mac distribution builds sign all Mach-O code, notarize/staple the app, then create and separately sign/notarize/staple the installer. Only PHP interpreters receive the PCRE JIT entitlement. Bundled libraries and application executables keep their normal entitlements. Signed PHP checks exercise regex JIT, PostgreSQL clients and Composer in every bundled version.
 
-Windows installers currently lack Authenticode signing. Desktop updater payloads are separately signed with the public key in `packaging/updater.pub`; these signatures are required independently of platform distribution signatures. Linux updates are manual.
+Windows publisher signing is optional. Configure the repository variable `WINDOWS_SIGNING_THUMBPRINT` and secrets `WINDOWS_PFX_BASE64` and `WINDOWS_PFX_PASSWORD` only for an approved exportable certificate. The Windows package job verifies the source commit, signs the NSIS installer, checks its timestamp and publisher, and removes the temporary key before updater signing and checksums. A configured failure stops packaging. Without the variable, only the updater signature is applied to a signed release. Check candidate metadata for `authenticode` or `updater-only`. Desktop updates require the independent signature matching `packaging/updater.pub`. Linux updates are manual.
+
+The Windows SDK manifest tool is required to stage the two UTF-8 MySQL client copies. Verify mixed-script backup, restore and table export with the system UTF-8 setting both off and on. Keep the original vendor clients alongside the copies.
 
 | Credential | Purpose |
 | --- | --- |

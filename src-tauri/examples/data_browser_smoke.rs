@@ -20,6 +20,16 @@ fn call(layout: &Layout, request: Value) -> Result<Value, String> {
     data_browser::execute(layout, request, Arc::new(AtomicBool::new(false)))
 }
 
+fn admin_sql(layout: &Layout, sql: &str) -> Result<(), String> {
+    use fairway_core::{config::windows_ansi_path, process};
+    let mut cmd = process::command(windows_ansi_path(&layout.exe("mysql", "mysql")));
+    cmd.arg(format!(
+        "--defaults-file={}",
+        windows_ansi_path(&layout.data.join("config/admin.cnf")).display()
+    ))
+    .arg("--no-login-paths");
+    process::sql(cmd, sql)
+}
 fn schema_details(layout: &Layout, database: &str) -> Result<(), String> {
     let query = |sql: &str| call(layout, json!({"op":"query","database":database,"sql":sql}));
     let structure = |table: &str| {
@@ -43,7 +53,8 @@ fn schema_details(layout: &Layout, database: &str) -> Result<(), String> {
             json!({"op":"drop_index","database":database,"table":"schema_memberships","name":name,"originalIndex":original,"confirmed":true}),
         )
     };
-    query(&format!("CREATE TABLE schema_teams(id INT PRIMARY KEY); CREATE TABLE schema_memberships(id INT PRIMARY KEY, team_id INT, email VARCHAR(80) NOT NULL, term VARCHAR(20) NOT NULL, CONSTRAINT fk_schema_team FOREIGN KEY(team_id) REFERENCES schema_teams(id) ON UPDATE RESTRICT ON DELETE CASCADE); INSERT INTO schema_memberships VALUES(1,NULL,'same','a'),(2,NULL,'same','b'),(3,NULL,'third','b'); CREATE DATABASE browser_schema_other; CREATE TABLE browser_schema_other.memberships(team_id INT, FOREIGN KEY(team_id) REFERENCES {database}.schema_teams(id));"))?;
+    query("CREATE TABLE schema_teams(id INT PRIMARY KEY); CREATE TABLE schema_memberships(id INT PRIMARY KEY, team_id INT, email VARCHAR(80) NOT NULL, term VARCHAR(20) NOT NULL, CONSTRAINT fk_schema_team FOREIGN KEY(team_id) REFERENCES schema_teams(id) ON UPDATE RESTRICT ON DELETE CASCADE); INSERT INTO schema_memberships VALUES(1,NULL,'same','a'),(2,NULL,'same','b'),(3,NULL,'third','b');")?;
+    admin_sql(layout,&format!("CREATE DATABASE browser_schema_other; CREATE TABLE browser_schema_other.memberships(team_id INT, FOREIGN KEY(team_id) REFERENCES {database}.schema_teams(id));"))?;
     let create_index = |name: &str, columns: Value, unique: bool| {
         call(
             layout,
@@ -126,8 +137,79 @@ fn schema_details(layout: &Layout, database: &str) -> Result<(), String> {
     assert!(std::fs::read_to_string(&published[0])
         .map_err(|e| e.to_string())?
         .contains("KEY `idx_schema_ordinary`"));
-    query("DROP DATABASE browser_schema_other; DROP TABLE schema_memberships; DROP TABLE schema_teams")?;
+    assert!(query("SELECT * FROM browser_schema_other.memberships").is_err());
+    admin_sql(layout, "DROP DATABASE browser_schema_other")?;
+    query("DROP TABLE schema_memberships; DROP TABLE schema_teams")?;
     println!("PASS: ordered MySQL indexes, duplicate and stale guards, protected keys, cross-schema relationships and backup-before-removal.");
+    Ok(())
+}
+
+fn recovery_roundtrip(manager: &mut Manager) -> Result<(), String> {
+    use fairway_core::recovery;
+    let l = &manager.layout;
+    let db = "course_1";
+    for database in [db, "coursex1"] {
+        call(l, json!({"op":"create_database","database":database}))?;
+    }
+    let temp = l.data.join("assignment.sql");
+    std::fs::write(&temp,"CREATE TABLE items(n INT PRIMARY KEY, title TEXT); INSERT INTO items VALUES(1,'မြန်မာ'); CREATE VIEW titles AS SELECT * FROM items; CREATE TRIGGER adjust BEFORE INSERT ON items FOR EACH ROW SET NEW.n=NEW.n+1; CREATE PROCEDURE get_items() SELECT * FROM items; CREATE EVENT later ON SCHEDULE EVERY 1 DAY DISABLE DO DELETE FROM items WHERE n<0;").map_err(|e|e.to_string())?;
+    let preview = call(
+        l,
+        json!({"op":"preview_import","database":db,"sqlFile":temp}),
+    )?;
+    assert_eq!(preview["tables"].as_array().unwrap().len(), 2);
+    assert_eq!(
+        call(l, json!({"op":"tables","database":db}))?["tables"],
+        json!([])
+    );
+    call(
+        l,
+        json!({"op":"import","database":db,"sqlFile":temp,"confirmed":true}),
+    )?;
+    assert!(call(
+        l,
+        json!({"op":"query","database":"coursex1","sql":"SELECT * FROM course_1.items"})
+    )
+    .is_err());
+    std::fs::write(&temp, "SELECT * FROM course_1.items").map_err(|e| e.to_string())?;
+    assert!(call(
+        l,
+        json!({"op":"import","database":"coursex1","sqlFile":temp,"confirmed":true})
+    )
+    .is_err());
+    recovery::execute(manager, json!({"op":"schedule","days":1,"keep":3}))?;
+    recovery::scheduled(manager)?;
+    recovery::scheduled(manager)?;
+    let history = recovery::execute(manager, json!({"op":"history"}))?;
+    let files: Vec<_> = history["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|b| b["reason"] == "Scheduled")
+        .collect();
+    assert_eq!(files.len(), 1);
+    let name = &files[0]["name"];
+    let restore = json!({"op":"restore","name":name,"confirm":name});
+    recovery::execute(manager, json!({"op":"verify","name":name}))?;
+    assert!(recovery::execute(manager, restore.clone()).is_err());
+    call(
+        &manager.layout,
+        json!({"op":"query","database":db,"sql":"DELETE FROM items"}),
+    )?;
+    manager.stop_all()?;
+    recovery::execute(manager, restore)?;
+    manager.start("mysql")?;
+    let result = call(
+        &manager.layout,
+        json!({"op":"query","database":db,"sql":"INSERT INTO items VALUES(2,'after'); SELECT * FROM titles ORDER BY n; CALL get_items(); SHOW EVENTS"}),
+    )?;
+    assert_eq!(
+        result["sets"][1]["rows"],
+        json!([["1", "မြန်မာ"], ["3", "after"]])
+    );
+    assert_eq!(result["sets"][2]["rows"].as_array().unwrap().len(), 2);
+    assert!(result.to_string().contains("DISABLED"));
+    println!("PASS: restricted project imports, trial import, scheduled backup and verified recovery with views, triggers, routines and events.");
     Ok(())
 }
 
@@ -145,7 +227,10 @@ fn main() -> Result<(), String> {
     let layout = Layout::at(
         root.join("Student May's home 日本"),
         root.join("data"),
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/runtime"),
+        std::env::args()
+            .nth(2)
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/runtime")),
     );
     let mut manager = Manager::new(layout)?;
     let listeners: Vec<_> = (0..6)
@@ -388,6 +473,13 @@ fn main() -> Result<(), String> {
                 l,
                 json!({"op":"rename_table","database":db,"table":"no_key","name":"notes"}),
             )?;
+            let opened = call(
+                l,
+                json!({"op":"browse","database":db,"table":"students","deferCount":true}),
+            )?;
+            assert_eq!(opened["table"], "students");
+            assert!(opened["page"]["rows"].is_array(), "{opened}");
+            assert!(opened["structure"]["columns"].is_array());
             let dump = data_browser::export(l, db, None, None, "all")?;
             // Windows cannot unlink an export while its file handle is open.
             assert!(std::fs::read_dir(l.data.join("backups"))
@@ -477,13 +569,22 @@ fn main() -> Result<(), String> {
             .map_err(|e| e.to_string())?;
             let cancel_import = Arc::new(AtomicBool::new(false));
             let signal = cancel_import.clone();
+            let (started, waiting) = std::sync::mpsc::channel();
             let timer_import = thread::spawn(move || {
+                waiting
+                    .recv_timeout(Duration::from_secs(30))
+                    .expect("Import never started");
                 thread::sleep(Duration::from_millis(500));
                 signal.store(true, Ordering::SeqCst);
             });
-            let canceled = data_browser::execute(l, json!({"op":"import","database":"browser_ui_import","sqlFile":slow,"confirmed":true}), cancel_import).unwrap_err();
+            let canceled = data_browser::execute_with_progress(l, json!({"op":"import","database":"browser_ui_import","sqlFile":slow,"confirmed":true}), cancel_import, |phase|{
+                if phase=="import" {started.send(()).unwrap();}
+            }).unwrap_err();
             timer_import.join().unwrap();
-            assert!(canceled.contains("canceled") && canceled.contains("Backup saved:"));
+            assert!(
+                canceled.contains("canceled") && canceled.contains("Backup saved:"),
+                "{canceled}"
+            );
             assert!(
                 !call(l, json!({"op":"tables","database":"browser_ui_import"}))?["tables"]
                     .as_array()
@@ -514,10 +615,12 @@ fn main() -> Result<(), String> {
                 l,
                 json!({"op":"drop_database","database":"browser_restored","confirmed":true}),
             )?;
-            call(
-                l,
-                json!({"op":"query","database":db,"sql":"DROP DATABASE browser_ui_import; DROP DATABASE browser_ready; DROP DATABASE fairway;"}),
-            )?;
+            for database in ["browser_ui_import", "browser_ready", "fairway"] {
+                call(
+                    l,
+                    json!({"op":"drop_database","database":database,"confirmed":true}),
+                )?;
+            }
             let empty = manager.backup()?;
             assert!(std::fs::read_to_string(empty)
                 .map_err(|e| e.to_string())?
@@ -528,6 +631,8 @@ fn main() -> Result<(), String> {
                 .services
                 .iter()
                 .all(|service| !service.running));
+            manager.start("mysql")?;
+            recovery_roundtrip(&mut manager)?;
             println!("PASS: empty-database backup and updater preparation do not block upgrades.");
             println!("PASS: real MySQL database/table/column operations, exact BIGINT/DECIMAL, quotes/Unicode, NULL vs empty/default, stale edits, no-key/view/composite-key behavior, multi-result SQL, cancellation, SQL export/import restore, confirmation and system-schema guards.");
             Ok(())

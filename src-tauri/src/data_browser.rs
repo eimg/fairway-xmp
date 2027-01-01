@@ -68,6 +68,11 @@ fn php(layout: &Layout, sqlite: bool) -> Result<Command> {
     } else {
         ("config/data-browser-worker.php", WORKER)
     };
+    let helper = layout.data.join("config/data_browse.php");
+    let source = include_bytes!("data_browse.php");
+    if fs::read(&helper).ok().as_deref() != Some(source) {
+        crate::config::atomic_write(&helper, source)?;
+    }
     let script = layout.data.join(filename);
     if fs::read(&script).ok().as_deref() != Some(worker.as_bytes()) {
         crate::config::atomic_write(&script, worker.as_bytes())?;
@@ -145,6 +150,16 @@ pub fn execute_with_progress(
     let op = request["op"]
         .as_str()
         .ok_or("Choose a database operation.")?;
+    if matches!(op, "create_database" | "rename_database") {
+        let target = if op == "create_database" {
+            &request["database"]
+        } else {
+            &request["name"]
+        };
+        if !layout.supports_identifier(name(target)?) {
+            return Err("The bundled Windows clients cannot back up this name. Repair the runtime or choose an ASCII database name.".into());
+        }
+    }
     if [
         "drop_database",
         "drop_table",
@@ -158,9 +173,15 @@ pub fn execute_with_progress(
             return Err("Confirm this destructive operation first.".into());
         }
         let database = name(&request["database"])?;
-        export_with_cancel(layout, database, None, None, "all", &|| {
-            cancel.load(Ordering::SeqCst)
-        })?;
+        export_with_cancel(
+            layout,
+            database,
+            None,
+            None,
+            "all",
+            "Before schema change",
+            &|| cancel.load(Ordering::SeqCst),
+        )?;
         if cancel.load(Ordering::SeqCst) {
             return Err("Canceled before changing the database. The backup was kept.".into());
         }
@@ -172,9 +193,17 @@ pub fn execute_with_progress(
             request["table"].as_str(),
             None,
             request["mode"].as_str().unwrap_or("all"),
+            "SQL export",
             &|| cancel.load(Ordering::SeqCst),
         )
         .map(|path| json!({"message":format!("SQL export saved: {}",path.display()),"path":path}));
+    }
+    if op == "preview_import" {
+        let path = Path::new(request["sqlFile"].as_str().ok_or("Choose a SQL file.")?);
+        if !path.is_absolute() || !path.is_file() {
+            return Err("Choose an existing SQL file.".into());
+        }
+        return crate::recovery::preview(layout, name(&request["database"])?, path, cancel);
     }
     if op == "import" {
         if request["confirmed"].as_bool() != Some(true) {
@@ -286,6 +315,17 @@ fn execute_sqlite(layout: &Layout, mut request: Value, cancel: Arc<AtomicBool>) 
         });
         let _ = fs::remove_file(&partial);
         result?;
+        crate::recovery::record(
+            layout,
+            &backup,
+            if destructive {
+                "Before schema change"
+            } else {
+                "Manual SQLite"
+            },
+            &path.file_name().unwrap_or_default().to_string_lossy(),
+            None,
+        )?;
         if op == "backup" {
             return Ok(
                 json!({"message":format!("SQLite backup saved: {}", backup.display()),"path":backup}),
@@ -312,7 +352,7 @@ impl Drop for ChangedValueFiles {
 fn stage_changed_values(
     layout: &Layout,
     input: &mut Value,
-    sqlite: bool,
+    _sqlite: bool,
 ) -> Result<ChangedValueFiles> {
     let mut files = ChangedValueFiles(Vec::new());
     let request = input
@@ -321,7 +361,7 @@ fn stage_changed_values(
     if request.get("valueFiles").is_some() {
         return Err("Changed-value paths are private to the database worker.".into());
     }
-    if sqlite || !matches!(request["op"].as_str(), Some("insert" | "update")) {
+    if !matches!(request["op"].as_str(), Some("insert" | "update")) {
         return Ok(files);
     }
     let Some(values) = request.get_mut("values").and_then(Value::as_object_mut) else {
@@ -470,7 +510,7 @@ fn worker(
 
 fn mysql(layout: &Layout, executable: &str) -> Command {
     let mut command = process::command(crate::config::windows_ansi_path(
-        &layout.exe("mysql", executable),
+        &layout.mysql_client(executable),
     ));
     command.arg(format!(
         "--defaults-file={}",
@@ -482,6 +522,73 @@ fn mysql(layout: &Layout, executable: &str) -> Command {
     }
     command
 }
+// Only operate on our own single-schema mysqldump output. Its DEFINER headers
+// otherwise require global privileges when a student imports into a new schema.
+// Never rewrite external SQL, full backups or values inside INSERT statements.
+fn portable_headers(path: &Path, cancelled: &dyn Fn() -> bool) -> Result<()> {
+    use std::io::{Seek, SeekFrom};
+    let mut reader = BufReader::new(File::open(path).map_err(|e| e.to_string())?);
+    let mut writer = OpenOptions::new()
+        .write(true)
+        .open(path)
+        .map_err(|e| e.to_string())?;
+    let mut offset = 0u64;
+    let mut line = Vec::with_capacity(512);
+    loop {
+        if cancelled() {
+            return Err("Export canceled.".into());
+        }
+        line.clear();
+        let count = reader
+            .by_ref()
+            .take(512)
+            .read_until(b'\n', &mut line)
+            .map_err(|e| e.to_string())?;
+        if count == 0 {
+            break;
+        }
+        let rest = if line.last() == Some(&b'\n') {
+            0
+        } else {
+            reader.skip_until(b'\n').map_err(|e| e.to_string())?
+        };
+        for prefix in [
+            "/*!50013 DEFINER=",
+            "/*!50003 CREATE*/ /*!50017 DEFINER=",
+            "/*!50106 CREATE*/ /*!50117 DEFINER=",
+            "CREATE DEFINER=",
+        ] {
+            let Some(raw) = line.strip_prefix(prefix.as_bytes()) else {
+                continue;
+            };
+            let Some(end) = raw.windows(2).position(|v| v == b"` " || v == b"`*") else {
+                continue;
+            };
+            let Ok(account) = std::str::from_utf8(&raw[..=end]) else {
+                continue;
+            };
+            let Some((user, host)) = account.split_once("`@`") else {
+                continue;
+            };
+            if !matches!(host, "localhost`" | "127.0.0.1`")
+                || !(matches!(user, "`fairway" | "`root")
+                    || user
+                        .strip_prefix("`fw_")
+                        .is_some_and(|s| s.len() == 24 && s.bytes().all(|b| b.is_ascii_hexdigit())))
+            {
+                continue;
+            }
+            let replacement = format!("{:<width$}", "CURRENT_USER", width = account.len());
+            writer
+                .seek(SeekFrom::Start(offset + prefix.len() as u64))
+                .and_then(|_| writer.write_all(replacement.as_bytes()))
+                .map_err(|e| e.to_string())?;
+        }
+        offset += (count + rest) as u64;
+    }
+    Ok(())
+}
+
 pub fn export(
     layout: &Layout,
     database: &str,
@@ -489,7 +596,15 @@ pub fn export(
     destination: Option<&Path>,
     mode: &str,
 ) -> Result<PathBuf> {
-    export_with_cancel(layout, database, table, destination, mode, &|| false)
+    export_with_cancel(
+        layout,
+        database,
+        table,
+        destination,
+        mode,
+        "SQL export",
+        &|| false,
+    )
 }
 
 fn export_with_cancel(
@@ -498,6 +613,7 @@ fn export_with_cancel(
     table: Option<&str>,
     destination: Option<&Path>,
     mode: &str,
+    reason: &str,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<PathBuf> {
     name(&json!(database))?;
@@ -513,8 +629,8 @@ fn export_with_cancel(
     if database.starts_with('-') {
         return Err("Database names beginning with '-' cannot be exported.".into());
     }
-    if !crate::config::mysql_cli_identifier_supported(database)
-        || table.is_some_and(|name| !crate::config::mysql_cli_identifier_supported(name))
+    if !layout.supports_identifier(database)
+        || table.is_some_and(|name| !layout.supports_identifier(name))
     {
         return Err("The Windows MySQL client cannot export non-ASCII database or table names with the current system code page. Use ASCII identifiers before retrying. Your data has been kept.".into());
     }
@@ -579,8 +695,15 @@ fn export_with_cancel(
             Some(file.try_clone().map_err(|e| e.to_string())?),
             cancelled,
         )?;
+        if mode != "data" {
+            portable_headers(&partial, cancelled)?;
+        }
         crate::durability::publish_new_file(file, &partial, &path)
             .map_err(|e| format!("Cannot publish export (existing files are kept): {e}"))?;
+        if destination.is_none() {
+            let scope = table.map_or_else(|| database.to_owned(), |t| format!("{database}.{t}"));
+            crate::recovery::record(layout, &path, reason, &scope, None)?;
+        }
         Ok(path)
     })();
     let _ = fs::remove_file(&partial);
@@ -621,9 +744,15 @@ fn import_sql(
         return Err("Choose a non-empty SQL file.".into());
     }
     progress("backup");
-    let backup = export_with_cancel(layout, database, None, None, "all", &|| {
-        cancel.load(Ordering::SeqCst)
-    })
+    let backup = export_with_cancel(
+        layout,
+        database,
+        None,
+        None,
+        "all",
+        "Before import",
+        &|| cancel.load(Ordering::SeqCst),
+    )
     .map_err(|e| format!("Could not create the pre-import backup. Nothing was imported. {e}"))?;
     if cancel.load(Ordering::SeqCst) {
         return Err(format!(
@@ -631,24 +760,57 @@ fn import_sql(
             backup.display()
         ));
     }
+    let credentials = execute(
+        layout,
+        json!({"op":"project_access","database":database}),
+        cancel.clone(),
+    )
+    .map_err(|e| format!("{e} Backup saved: {}", backup.display()))?;
+    let username = credentials["user"]
+        .as_str()
+        .ok_or("Project username unavailable.")?;
+    let password = credentials["password"]
+        .as_str()
+        .ok_or("Project password unavailable.")?;
+    let file_path = layout
+        .data
+        .join("tmp")
+        .join(format!("import-{:032x}.cnf", rand::random::<u128>()));
+    let _cleanup = ChangedValueFiles(vec![file_path.clone()]);
+    crate::config::atomic_write(&file_path, format!("[client]\nuser={username}\npassword={password}\nhost=127.0.0.1\nport={}\nprotocol=TCP\n",layout.ports()?.mysql).as_bytes())?;
+    crate::config::private_file(&file_path)?;
     progress("import");
-    let mut child = mysql(layout, "mysql")
-        .args([
-            "--binary-mode",
-            "--default-character-set=utf8mb4",
-            "--local-infile=0",
-        ])
-        .arg(database)
-        .stdin(Stdio::from(file))
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|e| {
-            format!(
-                "Cannot start SQL import: {e}. Backup saved: {}",
-                backup.display()
-            )
-        })?;
+    if cancel.load(Ordering::SeqCst) {
+        return Err(format!(
+            "Import canceled before changing the database. Backup saved: {}",
+            backup.display()
+        ));
+    }
+    let mut child = process::command(crate::config::windows_ansi_path(
+        &layout.mysql_client("mysql"),
+    ))
+    .arg(format!(
+        "--defaults-file={}",
+        crate::config::windows_ansi_path(&file_path).display()
+    ))
+    .args([
+        "--no-login-paths",
+        "--connect-timeout=3",
+        "--binary-mode",
+        "--default-character-set=utf8mb4",
+        "--local-infile=0",
+    ])
+    .arg(database)
+    .stdin(Stdio::from(file))
+    .stdout(Stdio::null())
+    .stderr(Stdio::piped())
+    .spawn()
+    .map_err(|e| {
+        format!(
+            "Cannot start SQL import: {e}. Backup saved: {}",
+            backup.display()
+        )
+    })?;
     let mut stderr = child.stderr.take().expect("import stderr is piped");
     // Drain diagnostics without keeping an unbounded SQL error response in memory.
     let errors = thread::spawn(move || {
@@ -697,7 +859,7 @@ fn import_sql(
 
 pub fn cli(layout: &Layout, args: &[String]) -> Result<()> {
     if args.is_empty() || args[0] == "--help" {
-        println!("Fairway database tools\n\nfairway db list\nfairway db tables DATABASE\nfairway db create DATABASE\nfairway db rename DATABASE NEW_NAME --yes\nfairway db drop DATABASE --yes\nfairway db query DATABASE SQL\nfairway db export DATABASE [--table TABLE] [--mode all|structure|data] [--output FILE]\nfairway db import DATABASE FILE --yes\n\nResults are JSON. MySQL must already be running. Exports never overwrite files.\nImports back up the target database first; SQL files can change other schemas.\nDatabase rename currently supports empty databases only.");
+        println!("Fairway database tools\n\nfairway db list\nfairway db credentials DATABASE    Prints private connection details\nfairway db teaching-access [--retire --yes]\nfairway db tables DATABASE\nfairway db create DATABASE\nfairway db rename DATABASE NEW_NAME --yes\nfairway db drop DATABASE --yes\nfairway db query DATABASE SQL\nfairway db export DATABASE [--table TABLE] [--mode all|structure|data] [--output FILE]\nfairway db preview DATABASE FILE\nfairway db import DATABASE FILE --yes\n\nResults are JSON. MySQL must already be running. Exports never overwrite files.\nImports back up the target database first; imports run under the target database account.\nDatabase rename currently supports empty databases only.");
         return Ok(());
     }
     println!(
@@ -731,6 +893,14 @@ pub(crate) fn cli_value(layout: &Layout, args: &[String]) -> Result<Value> {
         }
         return Ok(json!({"path":export(layout,&db,table.as_deref(),output.as_deref(),&mode)?}));
     }
+    if args[0] == "preview" && args.len() == 3 {
+        let file = fs::canonicalize(get(2)?).map_err(|e| e.to_string())?;
+        return execute(
+            layout,
+            json!({"op":"preview_import","database":get(1)?,"sqlFile":file}),
+            Default::default(),
+        );
+    }
     if args[0] == "import" {
         if args.len() != 4 || args[3] != "--yes" {
             return Err("Use: fairway db import DATABASE FILE --yes".into());
@@ -739,6 +909,11 @@ pub(crate) fn cli_value(layout: &Layout, args: &[String]) -> Result<Value> {
         return Ok(json!({"message":"SQL imported. A backup was saved first."}));
     }
     let request = match args[0].as_str() {
+        "credentials" if args.len() == 2 => json!({"op":"project_access","database":get(1)?}),
+        "teaching-access" if args.len() == 1 => json!({"op":"teaching_access"}),
+        "teaching-access" if args.len() == 3 && args[1] == "--retire" && args[2] == "--yes" => {
+            json!({"op":"teaching_access","retire":true,"confirmed":true})
+        }
         "list" if args.len() == 1 => json!({"op":"databases"}),
         "tables" if args.len() == 2 => json!({"op":"tables","database":get(1)?}),
         "create" if args.len() == 2 => json!({"op":"create_database","database":get(1)?}),
@@ -847,13 +1022,12 @@ mod row_protocol_tests {
         assert_eq!(files.0.len(), 100);
         assert_eq!(input["request"]["values"].as_object().unwrap().len(), 0);
         drop(files);
-        // SQLite retains its original protocol and limits.
+        // Both engines stage large edits in private files.
         let mut input = json!({"request":{"op":"insert","values":{"body":"x".repeat(100000)}}});
-        assert!(stage_changed_values(&layout, &mut input, true)
-            .unwrap()
-            .0
-            .is_empty());
-        assert!(input["request"].get("valueFiles").is_none());
+        let sqlite_files = stage_changed_values(&layout, &mut input, true).unwrap();
+        assert_eq!(sqlite_files.0.len(), 1);
+        assert!(input["request"]["valueFiles"]["body"].is_string());
+        drop(sqlite_files);
         fs::remove_dir_all(layout.data.parent().unwrap()).unwrap();
     }
 }

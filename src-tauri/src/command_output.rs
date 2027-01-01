@@ -19,12 +19,25 @@ pub(crate) fn output(cmd: Command, seconds: u64, cancelled: &dyn Fn() -> bool) -
 
 /// Dump output can stream directly to a file; SQL input is written separately so
 /// a child that stops reading cannot prevent timeout/cancellation checks.
+pub(crate) fn run_file(cmd: Command, timeout: Duration, file: File) -> Result<String> {
+    capture(cmd, timeout, None, None, &|| false, Some(file))
+}
 pub(crate) fn run(
+    cmd: Command,
+    timeout: Duration,
+    input: Option<&[u8]>,
+    destination: Option<File>,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<String> {
+    capture(cmd, timeout, input, destination, cancelled, None)
+}
+fn capture(
     mut cmd: Command,
     timeout: Duration,
     input: Option<&[u8]>,
     destination: Option<File>,
     cancelled: &dyn Fn() -> bool,
+    file: Option<File>,
 ) -> Result<String> {
     if cancelled() {
         return Err("Command cancelled.".into());
@@ -64,7 +77,9 @@ pub(crate) fn run(
     let program = cmd.get_program().to_string_lossy().into_owned();
     let capture_stdout = destination.is_none();
     let mut child = cmd
-        .stdin(if input.is_some() {
+        .stdin(if let Some(file) = file {
+            Stdio::from(file)
+        } else if input.is_some() {
             Stdio::piped()
         } else {
             Stdio::null()

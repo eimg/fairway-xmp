@@ -10,6 +10,10 @@ A PHP development environment for Windows, Apple Silicon Macs and Linux x86_64. 
 
 *Fairway XMP on macOS.*
 
+## Working with the 1.0.0 source
+
+[Set up a classroom project](docs/classroom.md) · [Verify or restore a backup](docs/backup-and-restore.md) · [See the changes](docs/release-notes.md)
+
 ## Downloads
 
 Latest published release: **[v0.2.2](https://github.com/eimg/fairway-xmp/releases/tag/v0.2.2)**.
@@ -178,7 +182,7 @@ Fairway keeps an existing fnm ahead of its bundled executable. For a new setup, 
 
 Click **Open phpMyAdmin**, or visit [http://127.0.0.1:8801/](http://127.0.0.1:8801/). Sign in with username **fairway** and password **fairway**.
 
-Use these connection settings in your PHP projects:
+Use these settings for the shared teaching database. For a separate project in 1.0.0, use **Project setup → Copy connection**.
 
 | Setting | Value |
 | --- | --- |
@@ -188,7 +192,7 @@ Use these connection settings in your PHP projects:
 | Username | `fairway` |
 | Password | `fairway` |
 
-You can create additional databases in phpMyAdmin. Services accept connections from your computer only.
+In 1.0.0, create additional databases in Project setup or Browse Data. Services accept connections from your computer only.
 
 To save a SQL backup, click **Back up databases**. Find saved backups under **Settings → Open backups**, and import them through phpMyAdmin when needed.
 
@@ -196,7 +200,7 @@ For complete database recovery, including routines and triggers, follow the [bac
 
 ## Test emails
 
-Fairway XMP catches every email your PHP apps send, so nothing reaches real inboxes. **Start all** also starts Mail. Open **View Mail** in the sidebar to read, search, and delete caught emails, and to save attachments. Supported remote images load automatically in the preview. If an image fails to load, use **Retry image** on its placeholder. Use **Open in browser** for Mailpit’s full inbox at [http://127.0.0.1:8802/](http://127.0.0.1:8802/).
+Fairway XMP catches every email your PHP apps send, so nothing reaches real inboxes. **Start all** also starts Mail. Open **View Mail** in the sidebar to read, search, and delete caught emails, and to save attachments. In 1.0.0, remote images stay blocked until you allow an origin for the current message. If an image fails to load, use **Retry image** on its placeholder. Use **Open in browser** for Mailpit’s full inbox at [http://127.0.0.1:8802/](http://127.0.0.1:8802/).
 
 PHP’s `mail()` works without any setup. For Laravel and other frameworks that send through SMTP, copy the settings from the Mail page:
 

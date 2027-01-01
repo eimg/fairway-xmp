@@ -118,12 +118,15 @@ fn ensure_process(layout: &Layout) -> Result<()> {
 pub(crate) fn response_timeout(request: &Request) -> Option<Duration> {
     match request {
         Request::CancelBackup { .. } => Some(Duration::from_secs(2)),
-        Request::Backup { .. }
+        Request::Workspace { .. }
+        | Request::Backup { .. }
         | Request::Shutdown
         | Request::PrepareUpdate
         | Request::PrepareDesktopUpdate => None,
         Request::Database { args }
-            if args.first().is_some_and(|s| s == "import" || s == "export") =>
+            if args
+                .first()
+                .is_some_and(|s| matches!(s.as_str(), "import" | "export" | "preview")) =>
         {
             None
         }
@@ -286,7 +289,32 @@ pub(crate) fn serve(layout: &Layout) -> Result<()> {
         libc::sigaction(libc::SIGTERM, &action, std::ptr::null_mut());
         libc::sigaction(libc::SIGINT, &action, std::ptr::null_mut());
     }
+    let mut schedule_check = Instant::now();
     while !finished.load(Ordering::Acquire) {
+        if schedule_check.elapsed() >= Duration::from_secs(60) {
+            schedule_check = Instant::now();
+            if !quitting.load(Ordering::Acquire)
+                && layout.data.join("backup-schedule.json").is_file()
+            {
+                let manager = manager.clone();
+                let quitting = quitting.clone();
+                thread::spawn(move || {
+                    if let Ok(mut manager) = manager.try_lock() {
+                        if quitting.load(Ordering::Acquire) {
+                            return;
+                        }
+                        let Ok(Some(_lock)) =
+                            transport::shared_lock(&manager.layout.data.join("installation.lock"))
+                        else {
+                            return;
+                        };
+                        if let Err(e) = crate::recovery::scheduled(&mut manager) {
+                            crate::recovery::schedule_error(&manager.layout, e);
+                        }
+                    }
+                });
+            }
+        }
         if STOP.swap(false, Ordering::Relaxed) {
             quitting.store(true, Ordering::Release);
             match manager
@@ -417,6 +445,7 @@ fn handle_connection(
         let read_only = matches!(
             request,
             Request::Status
+                | Request::Health
                 | Request::Diagnostics
                 | Request::Log { .. }
                 | Request::PhpSettings { .. }
@@ -569,6 +598,10 @@ fn execute(
         }
         Request::Database { args } => {
             return crate::data_browser::cli_value(&manager.layout, &args)
+        }
+        Request::Workspace { request } => return crate::classroom::execute(manager, request),
+        Request::Health => {
+            return serde_json::to_value(manager.health()).map_err(|e| e.to_string())
         }
         Request::Status => {
             return serde_json::to_value(manager.snapshot()).map_err(|e| e.to_string())

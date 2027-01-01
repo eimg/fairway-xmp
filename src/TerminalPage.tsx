@@ -384,7 +384,7 @@ function TerminalSession({ macos, active, focusInput, focusRequest, rememberHist
           if (disposed) return;
           if (tab.slot === 0) { setStatus('starting'); setPendingRestart(true); }
           else closeTab(tab.slot);
-        } else timer = window.setTimeout(() => { void poll(); }, output.data.length ? 10 : 70);
+        } else timer = window.setTimeout(() => { void poll(); }, output.data.length ? 10 : isUiTest ? 70 : 0);
       } catch (reason) { if (session.current === id) fail(reason); }
     };
     // StrictMode's initial cleanup runs before this opens a native shell.

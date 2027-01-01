@@ -20,6 +20,10 @@ use std::{env, path::PathBuf, process::Command};
 #[serde(tag = "command", rename_all = "kebab-case", deny_unknown_fields)]
 pub(crate) enum Request {
     Status,
+    Health,
+    Workspace {
+        request: serde_json::Value,
+    },
     #[cfg(any(target_os = "macos", windows))]
     StartupServices,
     #[cfg(any(target_os = "macos", windows))]
@@ -197,6 +201,10 @@ fairway php-settings [VERSION]
 fairway php-settings VERSION --file FILE
 fairway php-settings VERSION --reset
 fairway diagnostics
+fairway project check FOLDER            Inspect project without running its code
+fairway project export FOLDER           Save a portable classroom recipe
+fairway backups list | verify FILE | restore FILE --yes
+fairway backups schedule DAYS KEEP      Days 0/1/7, keep 0 (all), 3, 7, 14 or 30
 fairway backup                          Requires running MySQL
 fairway db --help                       MySQL administration; results are JSON
 fairway php|composer|mysql|mysqldump [arguments...]
@@ -269,7 +277,7 @@ pub fn run() -> Result<()> {
         ["php", "composer", "mysql", "mysqldump", "shell"].contains(&command.as_str());
     if command == "capabilities" {
         print_value(
-            serde_json::json!({"schemaVersion":1,"version":env!("CARGO_PKG_VERSION"),"platform":env::consts::OS,"controller":"shared-supervisor","commands":["status","start","stop","restart","site","logs","ports","php-version","php-settings","diagnostics","backup","db","php","composer","mysql","mysqldump","shell","install-cli","remove-cli","shutdown"],"tui":cfg!(unix),"api":false,"mcp":false,"nativeApprovalMayBeRequired":true}),
+            serde_json::json!({"schemaVersion":1,"version":env!("CARGO_PKG_VERSION"),"platform":env::consts::OS,"controller":"shared-supervisor","commands":["status","start","stop","restart","site","logs","ports","php-version","php-settings","diagnostics","project","backups","backup","db","php","composer","mysql","mysqldump","shell","install-cli","remove-cli","shutdown"],"tui":cfg!(unix),"api":false,"mcp":false,"nativeApprovalMayBeRequired":true}),
             true,
         )?;
         return Ok(());
@@ -321,6 +329,28 @@ pub fn run() -> Result<()> {
         } else {
             Request::PrepareUpdate
         }
+    } else if command == "project"
+        && args.len() == 3
+        && matches!(args[1].as_str(), "check" | "export")
+    {
+        let path = std::fs::canonicalize(&args[2]).map_err(|e| e.to_string())?;
+        Request::Workspace {
+            request: serde_json::json!({"op":if args[1]=="check"{"inspect"}else{"recipe"},"path":path}),
+        }
+    } else if command == "backups" {
+        let args: Vec<_> = args.iter().map(String::as_str).collect();
+        let request = match args.as_slice() {
+            ["backups", "list"] => serde_json::json!({"op":"history"}),
+            ["backups", "verify", name] => serde_json::json!({"op":"verify","name":name}),
+            ["backups", "restore", name, "--yes"] => {
+                serde_json::json!({"op":"restore","name":name,"confirm":name})
+            }
+            ["backups", "schedule", days, keep] => {
+                serde_json::json!({"op":"schedule","days":days.parse::<u64>().ok(),"keep":keep.parse::<u64>().ok()})
+            }
+            _ => return Err("See fairway --help for backup commands.".into()),
+        };
+        Request::Workspace { request }
     } else if command == "db" {
         Request::Database {
             args: args[1..].to_vec(),
@@ -518,7 +548,7 @@ fn tool(layout: &Layout, command: &str, args: &[String]) -> Result<()> {
         Command::new(shell)
     } else {
         Command::new(if ["mysql", "mysqldump"].contains(&command) {
-            layout.exe("mysql", command)
+            layout.mysql_client(command)
         } else {
             layout.php_exe("php")?
         })

@@ -13,7 +13,7 @@ pub fn prepare(manager: &mut Manager) -> Result<()> {
             .iter()
             .any(|s| s.id == "mysql" && s.running);
         manager.start("mysql")?;
-        if let Err(error) = manager.backup() {
+        if let Err(error) = manager.backup_for("Before update", &|| false) {
             if !was_running {
                 let _ = manager.stop("mysql");
             }

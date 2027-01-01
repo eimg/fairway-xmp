@@ -68,6 +68,7 @@ struct Session {
 struct Output {
     state: Mutex<OutputState>,
     drained: Condvar,
+    readable: Condvar,
 }
 
 #[derive(Default)]
@@ -492,6 +493,7 @@ impl Terminals {
                 ..OutputState::default()
             }),
             drained: Condvar::new(),
+            readable: Condvar::new(),
         });
         #[cfg(unix)]
         let reader: Box<dyn Read + Send> = {
@@ -624,6 +626,25 @@ impl Terminals {
         }
     }
 
+    // A single outstanding read sleeps off the UI thread. The timeout also
+    // checks for a dead Windows process whose PTY has not reported EOF.
+    pub fn wait_read(&self, id: &str) -> Result<TerminalOutput> {
+        let session = self.session(id)?;
+        let output = &session.output;
+        let guard = output
+            .state
+            .lock()
+            .map_err(|_| "Terminal output is unavailable.")?;
+        let (guard, _) = output
+            .readable
+            .wait_timeout_while(guard, std::time::Duration::from_secs(3), |s| {
+                s.bytes.is_empty() && !s.eof && !s.stopped && s.error.is_none()
+            })
+            .map_err(|_| "Terminal output is unavailable.")?;
+        drop(guard);
+        self.read(id)
+    }
+
     pub fn read(&self, id: &str) -> Result<TerminalOutput> {
         let session = self.session(id)?;
         let status = session
@@ -728,6 +749,7 @@ impl Session {
             output.stopped = true;
         }
         self.output.drained.notify_all();
+        self.output.readable.notify_all();
         // Signal only groups attached to this PTY. This also interrupts the
         // foreground command when the shell has put it in its own job group.
         #[cfg(unix)]
@@ -939,6 +961,7 @@ fn read_output(mut reader: Box<dyn Read + Send>, output: Arc<Output>) {
                 }
                 state.directory.feed(&bytes[..count]);
                 state.bytes.extend(&bytes[..count]);
+                output.readable.notify_one();
             }
             Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
             #[cfg(unix)]
@@ -950,6 +973,7 @@ fn read_output(mut reader: Box<dyn Read + Send>, output: Arc<Output>) {
         }
     }
     output.state.lock().unwrap().eof = true;
+    output.readable.notify_all();
 }
 
 #[cfg(windows)]

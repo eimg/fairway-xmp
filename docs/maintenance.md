@@ -56,8 +56,8 @@ Release 0.2.1 fixes Windows CLI launcher paths and document-root separators with
 
 ## Current limitations
 
-- Windows installers have no Authenticode signature. Desktop updater signatures remain enabled independently.
-- Windows MySQL requires ANSI-compatible filesystem paths or existing short-name aliases. Non-UTF-8 code pages restrict MySQL CLI backup/export identifiers; Unicode row/query handling is supported. Failed protective backups prevent the related destructive action/update. Details are in [Data browser](data-browser.md#windows-backupexport-identifiers).
+- Windows publisher signing depends on configured release credentials. Desktop updater signatures are separate.
+- Windows MySQL requires ANSI-compatible server paths or existing short-name aliases. Check the UTF-8 client probes and mixed-script backup smoke test.
 - Linux updates are manual. The desktop Data browser and embedded terminal are Windows/macOS features.
 - PHP selection is global to the app instance. PostgreSQL PHP clients connect to a server supplied by the user. The desktop data browser has no PostgreSQL adapter, and Fairway manages no PostgreSQL server.
 - Trust-anchor constraint enforcement differs between clients; encoded root constraints alone do not establish every browser's enforcement. [Security boundaries](security-boundaries.md) documents the verifier behavior and test controls.
@@ -68,7 +68,7 @@ These describe the current implementation and can be improved. They are not perm
 
 The following are useful directions when a concrete project need justifies them, rather than prerequisites for ordinary work:
 
-- Improve Windows CLI backup/export handling for Unicode identifiers and filesystem paths.
+- Validate Windows MySQL server paths without short aliases on supported systems.
 - Extend native permission, protected-update, WebView and clipboard coverage where automation or reproduction is practical.
 - Consider shared-machine isolation: teaching-account privileges, Unix FastCGI sockets, and hosts/CA/helper ownership. Preserve existing credentials and coursework when changing these boundaries.
 - Split large modules, deduplicate PHP worker logic, introduce a service enum or typed errors when doing so clarifies an actual change.

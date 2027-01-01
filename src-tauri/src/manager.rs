@@ -101,6 +101,7 @@ pub struct Manager {
 impl Manager {
     pub fn new(layout: Layout) -> Result<Self> {
         layout.initialize()?;
+        crate::recovery::interrupted(&layout)?;
         let ports = layout.ports()?;
         // Keep Settings and the Linux version command available after removal
         // of a saved PHP branch. No configuration or selection is rewritten.
@@ -230,7 +231,7 @@ impl Manager {
         self.layout.exe("mailpit", "mailpit").is_file()
     }
 
-    pub fn snapshot(&mut self) -> Snapshot {
+    pub(crate) fn health(&mut self) -> Vec<ServiceStatus> {
         let ids: Vec<String> = self.processes.keys().cloned().collect();
         for id in ids {
             if !self.processes.get_mut(&id).is_some_and(OwnedProcess::alive) {
@@ -247,7 +248,7 @@ impl Manager {
         let mail = self.processes.contains_key("mail")
             && process::connected(self.ports.mail)
             && process::connected(self.ports.smtp);
-        let services = [
+        [
             ("php", self.ports.php, php),
             ("nginx", self.ports.website, nginx && php),
             ("mysql", self.ports.mysql, mysql),
@@ -267,7 +268,11 @@ impl Manager {
                 message_generation: self.message_generations.get(id).copied().unwrap_or(0),
             }
         })
-        .collect();
+        .collect()
+    }
+
+    pub fn snapshot(&mut self) -> Snapshot {
+        let services = self.health();
         let (registered, sites_error) = match self.layout.registered_projects() {
             Ok(sites) => (sites, None),
             Err(error) => (Vec::new(), Some(error)),
@@ -1098,9 +1103,12 @@ impl Manager {
         cmd
     }
 
-    fn database_command(&self, executable: &str, secure: bool) -> std::process::Command {
+    pub(crate) fn has_services(&self) -> bool {
+        !self.processes.is_empty()
+    }
+    pub(crate) fn database_command(&self, executable: &str, secure: bool) -> std::process::Command {
         let mut cmd = process::command(crate::config::windows_ansi_path(
-            &self.layout.exe("mysql", executable),
+            &self.layout.mysql_client(executable),
         ));
         if secure {
             cmd.arg(format!(
@@ -1140,7 +1148,7 @@ impl Manager {
         }
         if !marker.exists() {
             process::sql(self.database_command("mysql", true),
-                "CREATE DATABASE IF NOT EXISTS fairway CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;\nCREATE USER IF NOT EXISTS 'fairway'@'127.0.0.1' IDENTIFIED BY 'fairway';\nCREATE USER IF NOT EXISTS 'fairway'@'localhost' IDENTIFIED BY 'fairway';\nGRANT ALL PRIVILEGES ON *.* TO 'fairway'@'127.0.0.1';\nGRANT ALL PRIVILEGES ON *.* TO 'fairway'@'localhost';\n")?;
+                "CREATE DATABASE IF NOT EXISTS fairway CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;\nCREATE USER IF NOT EXISTS 'fairway'@'127.0.0.1' IDENTIFIED BY 'fairway';\nCREATE USER IF NOT EXISTS 'fairway'@'localhost' IDENTIFIED BY 'fairway';\nGRANT ALL PRIVILEGES ON fairway.* TO 'fairway'@'127.0.0.1';\nGRANT ALL PRIVILEGES ON fairway.* TO 'fairway'@'localhost';\n")?;
         }
         atomic_write(
             &marker,
@@ -1294,10 +1302,14 @@ impl Manager {
     }
 
     pub(crate) fn backup_with_cancel(&self, cancelled: &dyn Fn() -> bool) -> Result<String> {
+        self.backup_for("Manual", cancelled)
+    }
+    pub(crate) fn backup_for(&self, reason: &str, cancelled: &dyn Fn() -> bool) -> Result<String> {
         if !self.processes.contains_key("mysql") {
             return Err("Start MySQL before making a backup.".into());
         }
         let (path, partial, mut output) = reserve_backup(&self.layout.data.join("backups"))?;
+        let mut expected = vec![];
         let result = (|| {
             let mut cmd = self.database_command("mysqldump", true);
             // Back up student databases, not MySQL's version-dependent system schema.
@@ -1313,10 +1325,11 @@ impl Manager {
             names.sort();
             if names
                 .iter()
-                .any(|name| !crate::config::mysql_cli_identifier_supported(name))
+                .any(|name| !self.layout.supports_identifier(name))
             {
                 return Err("The Windows MySQL client cannot back up non-ASCII database names with the current system code page. Use ASCII database names before retrying. Your databases have been kept.".into());
             }
+            expected.clone_from(&names);
             if names.is_empty() {
                 use std::io::Write;
                 output
@@ -1327,6 +1340,8 @@ impl Manager {
             }
             cmd.args([
                 "--single-transaction",
+                "--hex-blob",
+                "--default-character-set=utf8mb4",
                 "--routines",
                 "--events",
                 "--triggers",
@@ -1345,6 +1360,9 @@ impl Manager {
             crate::durability::publish_file(output, &partial, &path)?;
             Ok(path.to_string_lossy().into())
         })();
+        if result.is_ok() {
+            crate::recovery::record(&self.layout, &path, reason, "All databases", Some(expected))?;
+        }
         if result.is_err() {
             let _ = fs::remove_file(&partial);
         }

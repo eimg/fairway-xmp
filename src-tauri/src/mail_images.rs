@@ -82,6 +82,9 @@ pub async fn load(value: &str) -> Result<String> {
                     .map_err(|_| "Invalid image redirect.")?
                     .as_str(),
             )?;
+            if url.origin() != next.origin() {
+                return Err("Image redirects to a different origin. Open the message in your browser to inspect it.".into());
+            }
             if url.scheme() == "https" && next.scheme() != "https" {
                 return Err("An HTTPS image cannot redirect to an insecure address.".into());
             }
@@ -176,6 +179,7 @@ mod tests {
                 "HTTP/1.1 302 Found\r\nLocation: http://user:pass@localhost/image\r\nContent-Length: 0\r\n",
                 "HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: 100\r\n",
                 "HTTP/1.1 200 OK\r\nContent-Type: image/png\r\n",
+                "HTTP/1.1 302 Found\r\nLocation: https://example.invalid/remote\r\nContent-Length: 0\r\n",
             ];
             for (index, response) in responses.iter().enumerate() {
                 let (mut socket, _) = listener.accept().unwrap();
@@ -223,6 +227,10 @@ mod tests {
                 .await
                 .unwrap_err()
                 .contains("2 MiB"));
+            assert!(load(&format!("{base}/cross-origin"))
+                .await
+                .unwrap_err()
+                .contains("different origin"));
         });
         server.join().unwrap();
     }

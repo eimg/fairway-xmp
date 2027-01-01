@@ -177,6 +177,45 @@ class SQLiteBrowserTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'read-only'):
             self.call('insert', table='search_data', values={})
 
+    def test_seek_paging_and_large_identity_reads(self):
+        self.sql("CREATE TABLE roster(id INTEGER PRIMARY KEY); INSERT INTO roster VALUES(1),(2),(3),(4);")
+        first = self.call('browse', table='roster', deferCount=True, limit=2)['page']
+        self.assertTrue(first['hasMore'])
+        self.assertIsNone(first['total'])
+        self.sql('DELETE FROM roster WHERE id=1')
+        page = self.call('rows', table='roster', limit=2, offset=2, after='2', deferCount=True)
+        self.assertEqual([r['id'] for r in page['rows']], ['3', '4'])
+        self.assertFalse(page['hasMore'])
+        self.sql("CREATE TABLE long_keys(k TEXT PRIMARY KEY NOT NULL); INSERT INTO long_keys VALUES(printf('%03000d', 9));")
+        page = self.call('rows', table='long_keys')
+        self.assertFalse(page['key'])
+        cell = self.call('cell', table='long_keys', column='k', rowRef=page['rowRefs'][0])
+        self.assertEqual(cell['value'], '9'.zfill(3000))
+
+    def test_browse_large_cells_and_stale_chunks(self):
+        with closing(sqlite3.connect(self.path)) as app:
+            app.execute("CREATE TABLE photos(id INTEGER PRIMARY KEY, name TEXT, picture BLOB)")
+            app.executemany("INSERT INTO photos VALUES(?, ?, ?)", [(i, "မြန်မာ"*500, bytes([i])*102400) for i in range(1,52)])
+            app.commit()
+        result = self.call("browse")
+        self.assertIn("structure", result)
+        page = result["page"]
+        self.assertEqual(len(page["rows"]), 50)
+        self.assertEqual(page["truncated"][0]["picture"]["length"], 204802)
+        self.assertEqual(self.call("rows",table="photos",offset=50,after="50")["rows"][0]["id"],"51")
+        ref = page["rowRefs"][0]
+        def read(n):
+            return self.call("cell", table="photos", column="picture", rowRef=ref, offset=n)["value"]
+        self.assertEqual(read(0)+read(131072), "0x"+"01"*102400)
+        self.call("update",table="photos",rowRef=page["rowRefs"][1],values={"name":"Updated"})
+        with closing(sqlite3.connect(self.path)) as app:
+            app.execute("UPDATE photos SET picture=? WHERE id=1", (bytes([1])*102399+b"x",))
+            app.commit()
+        with self.assertRaisesRegex(RuntimeError,"changed"):
+            read(131072)
+        with self.assertRaisesRegex(RuntimeError,"changed"):
+            self.call("delete",table="photos",rowRef=ref)
+
     def test_all_bundled_php_versions_open_sqlite(self):
         current = self.php
         for name in ['php', 'php-8.2', 'php-8.3', 'php-8.4']:

@@ -303,7 +303,7 @@ mod tests {
             std::sync::atomic::AtomicUsize::new(0),
         )));
         let mut context = std::task::Context::from_waker(&waker);
-        let mut acquire = Box::pin(download.begin_operation());
+        let mut acquire = std::pin::pin!(download.begin_operation());
         assert!(acquire.as_mut().poll(&mut context).is_pending());
         assert!(lifecycle.request_quit());
         drop(operation);

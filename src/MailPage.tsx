@@ -204,6 +204,9 @@ function MailPreview({ email, tab, setTab, onOpenLink }: { email: MailMessage; t
   const [images, setImages] = useState<Record<string, ImageState>>({});
   const currentImages = useRef(images);
   const generation = useRef(0);
+  const pending = useRef(new Set<string>());
+  const origins = [...new Set(preview.images.map(image => new URL(image.url).origin))];
+  const [approved, setApproved] = useState<string[]>([]);
   function updateImage(id: string, state: ImageState) {
     currentImages.current = { ...currentImages.current, [id]: state };
     setImages(currentImages.current);
@@ -216,7 +219,10 @@ function MailPreview({ email, tab, setTab, onOpenLink }: { email: MailMessage; t
       if (!image || ['loaded', 'loading'].includes(currentImages.current[id]?.status)) continue;
       updateImage(id, { status: 'loading' });
       try {
-        const data = await invoke<string>('load_mail_image', { url: image.url });
+        const requestId = crypto.randomUUID();
+        pending.current.add(requestId);
+        const data = await invoke<string>('load_mail_image', { url: image.url, id: requestId })
+          .finally(() => pending.current.delete(requestId));
         if (generation.current !== request) return;
         updateImage(id, { status: 'loaded', data });
       } catch (reason) {
@@ -225,15 +231,14 @@ function MailPreview({ email, tab, setTab, onOpenLink }: { email: MailMessage; t
       }
     }
   }
-  useEffect(() => {
-    const request = generation.current;
-    // Defer until effect setup settles so Strict Mode's discarded mount cannot
-    // start downloads. Each opened message owns its queue and results.
-    void Promise.resolve().then(() => {
-      if (generation.current === request) void loadImages(preview.images.map(image => image.id));
-    });
-    return () => { generation.current++; };
+  useEffect(() => () => {
+    generation.current++;
+    for (const id of pending.current) void invoke('cancel_mail_image', { id }).catch(() => {});
   }, [preview]);
+  function allow(origin: string) {
+    setApproved(previous => [...previous, origin]);
+    void loadImages(preview.images.filter(image => new URL(image.url).origin === origin).map(image => image.id));
+  }
   function syncImages() {
     frame.current?.contentWindow?.postMessage({ type: 'fairway-mail-images', images: currentImages.current }, '*');
   }
@@ -266,6 +271,11 @@ function MailPreview({ email, tab, setTab, onOpenLink }: { email: MailMessage; t
   return <>
     <div className="mail-preview-controls">
       <div className="mail-tabs" role="tablist" aria-label="Email format">{email.HTML && <button role="tab" aria-selected={tab === 'html'} onClick={() => setTab('html')}>HTML</button>}<button role="tab" aria-selected={tab === 'text'} onClick={() => setTab('text')}>Text</button></div>
+      {tab === 'html' && origins.some(origin => !approved.includes(origin)) && <details className="mail-privacy">
+        <summary>Remote images blocked</summary>
+        <p>Loading images contacts the host and may reveal your IP. Allow for this message only.</p>
+        {origins.filter(origin => !approved.includes(origin)).map(origin => <button key={origin} className="secondary" onClick={() => allow(origin)}>Load images from {origin}</button>)}
+      </details>}
     </div>
     {tab === 'html' && email.HTML ? <iframe ref={frame} className="mail-body" title="Email content" sandbox="allow-scripts" srcDoc={preview.source} /> : <pre className="mail-body mail-text">{email.Text || 'This email has no text version.'}</pre>}
   </>;

@@ -11,6 +11,7 @@ export const scenarios = ['Stopped', 'No sites', 'Saved sites unavailable', 'Hos
 export type Scenario = typeof scenarios[number];
 export type Platform = 'Windows' | 'macOS';
 const events = new EventTarget();
+let schedule: Record<string, unknown> | null = null;
 let scenario: Scenario = 'Stopped';
 export const defaultPlatform: Platform = navigator.platform.startsWith('Mac') ? 'macOS' : 'Windows';
 let platform: Platform = defaultPlatform;
@@ -251,6 +252,16 @@ export async function invoke<T>(command: string, args: Record<string, unknown> =
     }
     syncNode();
     return undefined as T;
+  }
+  if (command === 'workspace_action') {
+    const r = args.request as Record<string, unknown>;
+    if (r.op === 'inspect' || r.op === 'recipe') return { path: r.path, root: r.path, name: 'new-site', composer: true, installed: false, hasRecipe: r.op === 'recipe', entry: true, recipe: { php: '^8.2', database: 'mysql', frontController: true }, matches: ['8.5'], supports: true, missing: [] } as T;
+    if (r.op === 'teaching_projects') return ['Classroom'] as T;
+    if (r.op === 'conflicts') return { ports: { ...data.ports, website: 8810 }, changes: scenario === 'Port conflict' ? [{label:'Website',old:8800,next:8810}] : [], running:data.services.some(s=>s.running) } as T;
+    if (r.op === 'repair') { data.ports.website = 8810; running('nginx',true); running('mysql',true); running('mail',true); }
+    if (r.op === 'history') return { entries: [{ name: 'fairway-example.sql', time: 1796000000, bytes: 90560, scope: 'All databases', reason: 'Manual', family: '9.7', restorable: true, verified: 1796000010, format: 'SQL' }], schedule } as T;
+    if (r.op === 'schedule') schedule = r;
+    return { message: 'Simulated operation completed.', schemas:['fairway'] } as T;
   }
   if (command === 'snapshot') return structuredClone(data) as T;
   if (command === 'startup_status' || command === 'retry_startup') return { blocking: false, errors: [], dataDir: data.dataDir } as T;

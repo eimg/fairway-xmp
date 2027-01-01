@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/data_browse.php';
 // Private stdin/stdout worker, executed only by Fairway's Rust backend.
 // Database values stay strings so BIGINT/DECIMAL values survive JavaScript intact.
 function ident($value) {
@@ -9,6 +10,48 @@ function user_db($name) {
     ident($name);
     if (in_array(strtolower($name), ['mysql','information_schema','performance_schema','sys'], true)) throw new Exception('System databases are not managed by the data browser.');
     return $name;
+}
+// Use an installation-specific identity per schema. The administrative connection
+// is never handed to user SQL. The password is stable across restarts and stays
+// out of the command line, logs, exported project recipes and diagnostics.
+function project_account($admin, $name, $secret) {
+    $db = user_db($name);
+    $actual = rows($admin, 'SELECT SCHEMA_NAME AS db FROM information_schema.SCHEMATA WHERE SCHEMA_NAME=?', [$db]);
+    if (count($actual)!==1 || strcasecmp($actual[0]['db'],$db)!==0) throw new Exception('Refresh the database list before connecting.');
+    $db = user_db($actual[0]['db']);
+    $user = 'fw_'.substr(hash_hmac('sha256',"account\0".$db,$secret),0,24);
+    $password = hash_hmac('sha256',"password\0".$db,$secret);
+    $partial = (int)$admin->query('SELECT @@global.partial_revokes')->fetchColumn();
+    // Database-level GRANT interprets % and _ as wildcards unless partial_revokes is enabled.
+    $schema = $partial ? $db : strtr($db,['\\'=>'\\\\','%'=>'\\%','_'=>'\\_']);
+    $schema = '`'.str_replace('`','``',$schema).'`';
+    $hosts = rows($admin,'SELECT Host FROM mysql.user WHERE User=?',[$user]);
+    foreach (['127.0.0.1','localhost'] as $host) {
+        if (in_array($host,array_column($hosts,'Host'),true)) continue;
+        $account = "'$user'@'$host'";
+        try {
+            $admin->exec("CREATE USER $account IDENTIFIED BY '$password'");
+            try { $admin->exec("GRANT ALL PRIVILEGES ON $schema.* TO $account"); }
+            catch (Throwable $error) { $admin->exec("DROP USER $account"); throw $error; }
+        } catch (Throwable $error) { throw new Exception('Could not provision the project account. Check the database name and server policy.'); }
+    }
+    return ['user'=>$user,'password'=>$password,'database'=>$db];
+}
+function teaching_access($admin,$retire) {
+    $legacy = false;
+    foreach (['127.0.0.1','localhost'] as $host) {
+        $account = "'fairway'@'$host'";
+        if (!rows($admin,"SELECT 1 FROM mysql.user WHERE User='fairway' AND Host=?",[$host])) continue;
+        foreach ($admin->query("SHOW GRANTS FOR $account")->fetchAll(PDO::FETCH_COLUMN) as $grant) {
+            if (!str_starts_with($grant,'GRANT USAGE ON') && str_contains($grant,' ON *.* TO ')) {
+                if (!$retire) { $legacy=true; break; }
+                $admin->exec("GRANT ALL PRIVILEGES ON `fairway`.* TO $account");
+                $admin->exec("REVOKE ALL PRIVILEGES ON *.* FROM $account");
+                break;
+            }
+        }
+    }
+    return ['legacy'=>$legacy,'message'=>$retire?'Global teaching grants removed. Reconnect existing clients.':'Checked teaching grants.'];
 }
 function rows($db, $sql, $args = []) { $s = $db->prepare($sql); $s->execute($args); return $s->fetchAll(PDO::FETCH_ASSOC); }
 function table_columns($db, $schema, $table) {
@@ -229,7 +272,7 @@ function run_request($db, $r) {
         $sort=$r['sort'] ?? ($key[0] ?? $columns[0]['name']); if (!isset($map[$sort])) throw new Exception('Choose a valid sort column.');
         $direction=($r['direction'] ?? 'ASC') === 'DESC' ? 'DESC' : 'ASC';
         $offset=max(0,min(10000000,(int)($r['offset'] ?? 0))); $limit=max(1,min(100,(int)($r['limit'] ?? 50)));
-        $total=rows($db,"SELECT COUNT(*) AS n FROM $qt$where",$args)[0]['n'];
+        $total=empty($r['deferCount']) || $where!=='' ? rows($db,"SELECT COUNT(*) AS n FROM $qt$where",$args)[0]['n'] : null;
         // A page has at most 8K characters of previews per row, regardless of
         // table width. SQL does the slicing; PDO never buffers full large cells.
         $preview=max(1,min(1024,(int)floor(8192/count($columns))));
@@ -240,15 +283,23 @@ function run_request($db, $r) {
         $select[]=row_version($schema,$table,$columns,$key);
         foreach ($key as $name) $select[]=display_value($map[$name]);
         $order=ident($sort) . " $direction"; foreach ($key as $part) if ($part!==$sort) $order.=',' . ident($part) . " $direction";
-        $s=$db->prepare('SELECT ' . implode(',',$select) . " FROM $qt$where ORDER BY $order LIMIT $limit OFFSET $offset"); $s->execute($args);
+        if (!$where && $key===[$sort] && is_string($r['after']??null) && preg_match('/^(tinyint|smallint|mediumint|int|bigint)\b/i',$map[$sort]['type'])) {
+            $where=' WHERE '.ident($sort).($direction==='ASC'?' > ?':' < ?');
+            $args=[$r['after']]; $skip=0;
+        } else $skip=$offset;
+        $fetch=$limit+1; $more=false;
+        $s=$db->prepare('SELECT ' . implode(',',$select) . " FROM $qt$where ORDER BY $order LIMIT $fetch OFFSET $skip"); $s->execute($args);
         $data=[]; $references=[]; $truncated=[];
         while (($raw=$s->fetch(PDO::FETCH_NUM))!==false) {
+            if (count($data)===$limit) { $more=true; break; }
             $item=[]; $large=[];
             foreach ($columns as $i=>$c) { $item[$c['name']]=$raw[$i*2]; if ((int)$raw[$i*2+1]>$preview) $large[$c['name']]=['length'=>(int)$raw[$i*2+1]]; }
             $identity=[]; foreach ($key as $i=>$name) $identity[$name]=$raw[count($columns)*2+1+$i];
             $data[]=$item; $references[]=['key'=>(object)$identity,'version'=>$raw[count($columns)*2]]; $truncated[]=(object)$large;
         }
-        return ['columns'=>$columns,'key'=>$key,'kind'=>$kind,'rows'=>$data,'rowRefs'=>$references,'truncated'=>$truncated,'total'=>(string)$total,'offset'=>$offset,'limit'=>$limit];
+        if (!$data && $offset && $total===null) $total=$db->query("SELECT COUNT(*) FROM $qt")->fetchColumn();
+        if ($total===null && !$more) $total=$offset+count($data);
+        return ['columns'=>$columns,'key'=>$key,'kind'=>$kind,'rows'=>$data,'rowRefs'=>$references,'truncated'=>$truncated,'total'=>$total===null?null:(string)$total,'hasMore'=>$more,'offset'=>$offset,'limit'=>$limit];
     }
     if ($op==='cell') {
         $column=$r['column']??''; if (!isset($map[$column]) || !isset($r['rowRef'])) throw new Exception('Refresh this row before reading its value.');
@@ -337,10 +388,40 @@ try {
     // Forms need matched rows for no-op optimistic saves. SQL feedback instead
     // reports changed rows, so an unchanged UPDATE accurately returns zero.
     $foundRows=($input['request']['op'] ?? '') !== 'query';
-    $db=new PDO('mysql:host=127.0.0.1;port=' . (int)$input['port'] . ';charset=utf8mb4','root',$input['password'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_STRINGIFY_FETCHES=>true,PDO::ATTR_EMULATE_PREPARES=>false,PDO::MYSQL_ATTR_MULTI_STATEMENTS=>true,PDO::MYSQL_ATTR_FOUND_ROWS=>$foundRows,PDO::ATTR_TIMEOUT=>3]);
-    fwrite(STDERR,'FAIRWAY_CONNECTION_ID=' . $db->query('SELECT CONNECTION_ID()')->fetchColumn() . "\n");
-    $db->exec('SET SESSION innodb_lock_wait_timeout=5'); $db->exec('SET SESSION lock_wait_timeout=5'); $db->exec('SET SESSION max_execution_time=15000');
-    $start=microtime(true); $result=run_request($db,$input['request']); $result['elapsedMs']=(int)((microtime(true)-$start)*1000);
+    $connect=static fn($user,$pass)=>new PDO('mysql:host=127.0.0.1;port=' . (int)$input['port'] . ';charset=utf8mb4',$user,$pass,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_STRINGIFY_FETCHES=>true,PDO::ATTR_EMULATE_PREPARES=>false,PDO::MYSQL_ATTR_MULTI_STATEMENTS=>true,PDO::MYSQL_ATTR_FOUND_ROWS=>$foundRows,PDO::ATTR_TIMEOUT=>3]);
+    $db=$connect('root',$input['password']);
+    $request=$input['request']; $operation=$request['op']??'';
+    if ($operation==='teaching_access') {
+        echo json_encode(['result'=>teaching_access($db,($request['retire']??false)===true && ($request['confirmed']??false)===true)]);
+        exit;
+    }
+    $tune = static function($connection) {
+        fwrite(STDERR,'FAIRWAY_CONNECTION_ID=' . $connection->query('SELECT CONNECTION_ID()')->fetchColumn() . "\n");
+        $connection->exec('SET SESSION innodb_lock_wait_timeout=5');
+        $connection->exec('SET SESSION lock_wait_timeout=5');
+        $connection->exec('SET SESSION max_execution_time=15000');
+    };
+    $reader = static function($schema) use ($db,$input,$connect,$tune) {
+        $account=project_account($db,$schema,$input['password']);
+        $scoped=$connect($account['user'],$account['password']);
+        $tune($scoped);
+        $scoped->exec('START TRANSACTION READ ONLY');
+        return $scoped;
+    };
+    if (in_array($operation,['project_access','query','rows','cell','insert','update','delete','create_table','rename_table','drop_table','add_column','drop_column','change_column','create_index'],true)) {
+        $account=project_account($db,$request['database']??'',$input['password']);
+        $db=$connect($account['user'],$account['password']);
+        $db->exec('USE '.ident($account['database']));
+        if ($operation==='project_access') {
+            echo json_encode(['result'=>$account+['port'=>$input['port']]],JSON_THROW_ON_ERROR);
+            exit;
+        }
+    }
+    $tune($db);
+    if (in_array($operation,['rows','cell'],true)) $db->exec('START TRANSACTION READ ONLY');
+    $start=microtime(true);
+    $result=$operation==='browse' ? browse($db,$request,$reader) : run_request($db,$request);
+    $result['elapsedMs']=(int)((microtime(true)-$start)*1000);
     $json=json_encode(['result'=>$result],JSON_THROW_ON_ERROR);
     if (strlen($json)>8*1024*1024) throw new Exception('The result is too large. Select fewer rows or columns.');
     echo $json;

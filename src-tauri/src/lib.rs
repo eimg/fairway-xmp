@@ -1,3 +1,4 @@
+pub mod classroom;
 mod command_output;
 pub mod config;
 pub mod data_browser;
@@ -16,6 +17,7 @@ pub mod manager;
 pub mod node_tools;
 pub mod php_settings;
 pub mod process;
+pub mod recovery;
 #[cfg(any(target_os = "macos", windows))]
 mod shell_environment;
 pub mod tls;

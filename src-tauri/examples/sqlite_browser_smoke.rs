@@ -21,7 +21,10 @@ fn main() -> Result<(), String> {
     if root.exists() {
         return Err("Use a fresh test directory.".into());
     }
-    let runtime = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/runtime");
+    let runtime = std::env::args_os()
+        .nth(2)
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/runtime"));
     let base = Layout::at(
         root.join("Student May's home 日本"),
         root.join("data 日本"),
@@ -65,6 +68,19 @@ fn exercise(layout: &Layout) -> Result<(), String> {
     )?;
     let page = call(json!({"op":"rows","table":"students"}))?;
     assert_eq!(page["rows"][0]["id"], "9007199254740993");
+    let opened = call(json!({"op":"browse","table":"students","deferCount":true}))?;
+    assert_eq!(opened["page"]["rows"], page["rows"]);
+    let body = "မြန်မာ".repeat(12000);
+    call(
+        json!({"op":"update","table":"students","rowRef":opened["page"]["rowRefs"][0],"values":{"name":body}}),
+    )?;
+    assert_eq!(fs::read_dir(layout.data.join("tmp")).unwrap().count(), 0);
+    let page = call(json!({"op":"rows","table":"students"}))?;
+    assert!(page["truncated"][0]["name"]["length"].as_u64().unwrap() > 1024);
+    let chunk = call(
+        json!({"op":"cell","table":"students","column":"name","rowRef":page["rowRefs"][0],"offset":0}),
+    )?;
+    assert_eq!(chunk["value"], body);
     let backup = call(json!({"op":"backup"}))?;
     let backup_path = backup["path"].as_str().unwrap();
     let copied = data_browser::execute(

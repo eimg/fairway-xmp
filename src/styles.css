@@ -317,3 +317,18 @@ a.secondary:hover{background:var(--theme-control, #f7f9f8)}
 .login-approval{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px;border-top:1px solid var(--border);margin-top:16px;padding-top:14px}
 .login-settings .login-approval p{margin:0}
 .startup-setting-error{color:var(--theme-error, #a23d32);overflow-wrap:anywhere}
+.mail-privacy{max-width:100%;overflow-wrap:anywhere;font-size:12px;padding:6px 0}
+.mail-privacy summary{cursor:pointer}.mail-privacy button{white-space:normal;overflow-wrap:anywhere;margin:3px;max-width:100%}
+.mail-privacy[open]{max-height:150px;overflow:auto}
+.page-heading>.service-actions{display:flex;align-items:center;gap:8px}
+
+/* Leave every navigation action reachable at the minimum desktop height. */
+.sidebar .sidebar-nav{overflow-y:auto}
+@media(max-height:740px){
+  .app-shell .sidebar{padding-top:16px;padding-bottom:12px}
+  .sidebar .sidebar-nav{margin:16px 0 12px;gap:10px}
+  .sidebar .nav-group{gap:3px}
+  .sidebar .nav-group+.nav-group{padding-top:10px}
+  .app-shell .sidebar .nav-item{padding-block:8px}
+  .sidebar .sidebar-footer{margin-top:12px}
+}

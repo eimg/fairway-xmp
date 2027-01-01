@@ -66,6 +66,21 @@ those preferences; CLI status and supervisor startup never automatically start
 selected desktop services. The separate **Launch Fairway XMP at login** setting
 defaults off and controls only the app's OS login registration.
 
+## Projects and recovery in 1.0.0
+
+```sh
+fairway project check ./assignment
+fairway project export ./assignment
+fairway db credentials school
+fairway db teaching-access
+fairway db preview school ./seed.sql
+fairway backups schedule 7 3
+fairway backups list
+fairway backups verify BACKUP_FILENAME
+```
+
+Credentials are private. Avoid recording their output. A preview imports into an empty disposable server. See [Classroom setup](classroom.md) and [Backup and restore](backup-and-restore.md) for confirmation steps and limits.
+
 ## Sites and PHP settings
 
 ```sh

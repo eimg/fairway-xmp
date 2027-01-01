@@ -241,6 +241,49 @@ impl Layout {
         Ok(())
     }
 
+    pub fn mysql_client(&self, executable: &str) -> PathBuf {
+        if cfg!(windows) && matches!(executable, "mysql" | "mysqldump") {
+            let copy = self.exe("mysql", &format!("{executable}-utf8"));
+            if copy.is_file() {
+                return copy;
+            }
+        }
+        self.exe("mysql", executable)
+    }
+    pub fn supports_identifier(&self, name: &str) -> bool {
+        if mysql_cli_identifier_supported(name) {
+            return true;
+        }
+        // Test actual child process argv once per runtime, independent of the parent's ACP.
+        #[cfg(windows)]
+        {
+            use std::sync::{Mutex, OnceLock};
+            static VERIFIED: OnceLock<Mutex<Option<PathBuf>>> = OnceLock::new();
+            let Ok(mut verified) = VERIFIED.get_or_init(Default::default).lock() else {
+                return false;
+            };
+            if verified.as_ref() == Some(&self.runtime) {
+                return true;
+            }
+            for exe in ["mysql", "mysqldump"] {
+                let mut cmd = crate::process::command(self.mysql_client(exe));
+                let probe = "Fairway_မြန်မာ_日本";
+                cmd.args([
+                    "--no-defaults",
+                    "--no-login-paths",
+                    &format!("--user={probe}"),
+                    "--help",
+                ]);
+                if !crate::process::output(cmd).is_ok_and(|s| s.contains(probe)) {
+                    return false;
+                }
+            }
+            *verified = Some(self.runtime.clone());
+            true
+        }
+        #[cfg(not(windows))]
+        true
+    }
     pub fn exe(&self, service: &str, executable: &str) -> PathBuf {
         let name = if cfg!(windows) {
             format!("{executable}.exe")
@@ -430,11 +473,18 @@ impl Layout {
         }
         let nginx = nginx_config(self, ports, &projects, &settings);
         atomic_write(&conf.join("nginx.conf"), nginx.as_bytes())?;
+        // This loopback classroom server has no replication clients. Permit scoped
+        // trigger/function creation on versions that require this with binary logs.
         let mysql = format!(
-            "[mysqld]\nbasedir={}\ndatadir={}\nport={}\nbind-address=127.0.0.1\nlower_case_table_names=1\nmysqlx=OFF\nlocal-infile=OFF\ncharacter-set-server=utf8mb4\ncollation-server=utf8mb4_unicode_ci\nmax_connections=40\ninnodb_buffer_pool_size=64M\nlog-error={}\npid-file={}\nsocket={}\nsecure-file-priv={}\n",
+            "[mysqld]\nbasedir={}\ndatadir={}\nport={}\nbind-address=127.0.0.1\nlower_case_table_names=1\nmysqlx=OFF\nloose-log-bin-trust-function-creators=1\nlocal-infile=OFF\ncharacter-set-server=utf8mb4\ncollation-server=utf8mb4_unicode_ci\nmax_connections=40\ninnodb_buffer_pool_size=64M\nlog-error={}\npid-file={}\nsocket={}\nsecure-file-priv={}\n",
             ini(&self.runtime.join("mysql")), ini(&self.data.join("mysql")), ports.mysql,
             ini(&self.data.join("logs/mysql.log")), ini(&self.data.join("mysql.pid")),
             ini(Path::new("mysql.sock")), ini(&self.data.join("tmp")));
+        let mysql = if self.data.join("isolated-restore").exists() {
+            format!("{mysql}event-scheduler=DISABLED\n")
+        } else {
+            mysql
+        };
         atomic_write(&conf.join("mysql.cnf"), mysql.as_bytes())?;
         let secret = self.secret()?;
         let admin = format!(

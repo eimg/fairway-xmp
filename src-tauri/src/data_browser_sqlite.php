@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/data_browse.php';
 // Private native worker. The original project file is opened without CREATE.
 function ident($name) {
     if (!is_string($name) || $name === '' || strlen($name) > 256 || preg_match('/[\x00-\x1f\x7f]/', $name)) throw new Exception('Use a name without control characters (up to 256 bytes).');
@@ -200,7 +201,70 @@ function query($db, $sql) {
     }
     return ['sets'=>$sets, 'message'=>'Query completed.'];
 }
+// Keep full values out of the page, including binary data stored in TEXT columns.
+// Hash raw bytes and storage class before slicing so edits also detect off-screen changes.
+function page_projection($db, $columns, $size) {
+    $register = method_exists($db, 'createFunction') ? 'createFunction' : 'sqliteCreateFunction';
+    $db->$register('fw_digest', static function ($type, $bytes) {
+        $binary = $type === 'blob' || ($bytes !== null && (str_contains($bytes, "\0") || !preg_match('//u', $bytes)));
+        $hash=hash_init('sha256');
+        hash_update($hash,$type.':');
+        hash_update($hash,$bytes ?? '');
+        return ($binary ? 'b' : 't') . hash_final($hash);
+    }, 2);
+    $select = [];
+    foreach ($columns as $c) {
+        $q = ident($c['name']);
+        $v = "CASE WHEN typeof($q)='real' THEN quote($q) ELSE $q END";
+        $raw = "CAST($v AS BLOB)";
+        $select[] = "fw_digest(typeof($q),$raw)";
+        $select[] = "substr($raw,1,$size)";
+        $select[] = "length($raw)";
+        $select[] = "substr(CAST($v AS TEXT),1,$size)";
+        $select[] = "length(CAST($v AS TEXT))";
+    }
+    return implode(',', $select);
+}
+function sqlite_version_token($raw, $ddl, $columns, $key) {
+    $parts = [$ddl, $columns, $key];
+    for ($i=0; $i<count($raw); $i+=5) $parts[] = $raw[$i];
+    return hash('sha256', serialize($parts));
+}
+function locate_snapshot($db, $qt, $columns, $ddl, $key, $ref, $readOnly=false) {
+    $versionKey=$key;
+    if ($readOnly && !empty($ref['byPosition'])) $key=[];
+    $where = []; $args = [];
+    foreach ($key as $name) {
+        $value = $ref['key'][$name] ?? null;
+        if (!is_string($value)) throw new Exception('Refresh the row to read its key.');
+        $where[] = ident($name) . '=?';
+        $args[] = $value;
+    }
+    $predicate = $where ? implode(' AND ', $where) : '1';
+    $suffix = ' LIMIT 2';
+    if (!$key) {
+        $sort = $ref['sort'] ?? '';
+        if (!in_array($sort,array_column($columns,'name'),true)) throw new Exception('Refresh the row.');
+        $direction = ($ref['direction'] ?? '')==='DESC'?' DESC':' ASC';
+        $order=ident($sort).$direction;
+        foreach ($versionKey as $part) if ($part!==$sort) $order.=','.ident($part).$direction;
+        $suffix = ' ORDER BY '.$order.' LIMIT 1 OFFSET '.max(0,(int)$ref['position']);
+    }
+    $s = $db->prepare('SELECT '.page_projection($db,$columns,1)." FROM $qt WHERE $predicate".$suffix);
+    $s->execute($args);
+    $raw = $s->fetch(PDO::FETCH_NUM);
+    if (!$raw || $s->fetch() || sqlite_version_token($raw,$ddl,$columns,$versionKey) !== ($ref['version'] ?? '')) {
+        throw new Exception('This row changed or was deleted. Refresh before continuing.');
+    }
+    return [$predicate, $args, $suffix, $raw];
+}
 function run_request($db, $r) {
+    if (($r['op'] ?? '') === 'browse') {
+        $db->exec('PRAGMA query_only=ON');
+        $db->beginTransaction();
+        try { return browse($db, $r); }
+        finally { $db->rollBack(); }
+    }
     $op = $r['op'] ?? '';
     if ($op === 'databases') return ['databases'=>[$r['path']]];
     if ($op === 'tables') {
@@ -229,15 +293,60 @@ function run_request($db, $r) {
         $direction = ($r['direction'] ?? '') === 'DESC' ? 'DESC' : 'ASC';
         $offset = max(0, min(10000000, (int)($r['offset'] ?? 0))); $limit = max(1, min(100, (int)($r['limit'] ?? 50)));
         $order = ident($sort) . " $direction"; foreach ($key as $part) if ($part !== $sort) $order .= ',' . ident($part) . " $direction";
-        // Fetch storage classes as well: SQLite permits BLOBs even in TEXT columns.
-        $select = []; foreach ($columns as $c) { $qc = ident($c['name']); $select[] = "CASE typeof($qc) WHEN 'blob' THEN $qc WHEN 'real' THEN quote($qc) ELSE CAST($qc AS TEXT) END"; $select[] = "typeof($qc)"; }
-        $s = $db->query('SELECT ' . implode(',', $select) . " FROM $qt ORDER BY $order LIMIT $limit OFFSET $offset");
-        $raw = $s->fetchAll(PDO::FETCH_NUM);
-        foreach ($columns as $i => &$c) foreach ($raw as $row) if ($row[$i * 2 + 1] === 'blob' || ($row[$i * 2] !== null && !preg_match('//u', $row[$i * 2]))) $c['binary'] = true;
-        unset($c);
-        $data = []; foreach ($raw as $row) { $item = []; foreach ($columns as $i => $c) { $v = $row[$i * 2]; $item[$c['name']] = $v !== null && $c['binary'] ? '0x' . bin2hex($v) : $v; } $data[] = $item; }
-        foreach ($columns as $c) if ($c['binary'] && in_array($c['name'], $key, true)) { $key = []; break; }
-        return ['columns'=>$columns, 'key'=>$key, 'kind'=>$kind, 'rows'=>$data, 'total'=>(string)$db->query("SELECT COUNT(*) FROM $qt")->fetchColumn(), 'offset'=>$offset, 'limit'=>$limit];
+        $size = max(1, min(1024, intdiv(8192,count($columns))));
+        $limit = min($limit, max(1,intdiv(6000000, count($columns)*($size*6+512))));
+        $where = ''; $args = []; $skip = $offset;
+        if ($key === [$sort] && $map[$sort]['extra'] === 'auto_increment' && isset($r['after']) && is_string($r['after'])) {
+            $where = ' WHERE '.ident($sort).($direction === 'ASC'?' > ?':' < ?');
+            $args[] = $r['after']; $skip = 0;
+        }
+        $fetch=$limit+1; $more=false;
+        $s = $db->prepare('SELECT '.page_projection($db,$columns,$size)." FROM $qt$where ORDER BY $order LIMIT $fetch OFFSET $skip");
+        $s->execute($args);
+        $data = []; $refs = []; $large = []; $display = $columns; $editable = true;
+        while ($raw = $s->fetch(PDO::FETCH_NUM)) {
+            if (count($data)===$limit) { $more=true; break; }
+            $row = []; $fields = []; $identity = []; $byPosition=false;
+            foreach ($columns as $i=>$c) {
+                $j=$i*5; $name=$c['name'];
+                $binary=$c['binary'] || $raw[$j][0]==='b';
+                if ($binary) $display[$i]['binary']=true;
+                $value=$raw[$j+($binary?1:3)];
+                $length=(int)$raw[$j+($binary?2:4)];
+                $row[$name]=$binary && $value!==null ? '0x'.bin2hex($value) : $value;
+                if ($length>$size) $fields[$name]=['length'=>$binary ? 2+2*$length : $length];
+                if (in_array($name,$key,true)) {
+                    if ($binary || $length>$size) { $editable=false; $byPosition=true; }
+                    $identity[$name]=$row[$name];
+                }
+            }
+            $refs[]=['key'=>(object)$identity,'version'=>sqlite_version_token($raw,$ddl,$columns,$key),
+                'position'=>$offset+count($data),'byPosition'=>$byPosition,'sort'=>$sort,'direction'=>$direction];
+            $data[]=$row; $large[]=(object)$fields;
+        }
+        $total=empty($r['deferCount']) || (!$data && $offset) ? $db->query("SELECT COUNT(*) FROM $qt")->fetchColumn() : null;
+        if ($total===null && !$more) $total=$offset+count($data);
+        return ['columns'=>$display,'key'=>$editable?$key:[],'kind'=>$kind,'rows'=>$data,'rowRefs'=>$refs,
+            'truncated'=>$large,'total'=>$total===null?null:(string)$total,'hasMore'=>$more,'offset'=>$offset,'limit'=>$limit];
+    }
+    if ($op === 'cell') {
+        $name=$r['column']??'';
+        if (!isset($map[$name])) throw new Exception('Choose a column to read.');
+        $db->beginTransaction();
+        [$predicate,$args,$suffix,$raw]=locate_snapshot($db,$qt,$columns,$ddl,$key,$r['rowRef']??[],true);
+        $i=array_search($name,array_column($columns,'name'),true)*5;
+        $binary=$map[$name]['binary'] || $raw[$i][0]==='b';
+        $offset=max(0,(int)($r['offset']??0)); $q=ident($name);
+        $length=(int)$raw[$i+($binary?2:4)];
+        $total=$binary ? 2+2*$length : $length;
+        $end=min($offset+131072,$total);
+        $first=$binary ? intdiv(max(0,$offset-2),2) : $offset;
+        $count=$binary ? 65536 : 131072;
+        $as=$binary?'BLOB':'TEXT';
+        $s=$db->prepare("SELECT substr(CAST($q AS $as),".($first+1).",$count) FROM $qt WHERE $predicate".$suffix);
+        $s->execute($args); $value=$s->fetchColumn(); $s->closeCursor(); $db->commit();
+        if ($binary) $value=substr(($offset===0?'0x':'').bin2hex($value),0,$end-$offset);
+        return ['value'=>$value,'offset'=>$offset,'nextOffset'=>$end,'total'=>$total,'complete'=>$end===$total];
     }
     if ($kind !== 'BASE TABLE') throw new Exception('Views and virtual tables are read-only in forms. Use SQL for advanced changes.');
     if ($op === 'create_index') return create_index($db,$table,$r,$map);
@@ -261,6 +370,13 @@ function run_request($db, $r) {
     if ($op === 'drop_column') { if (!isset($map[$r['name'] ?? ''])) throw new Exception('Choose a valid column.'); $db->exec("ALTER TABLE $qt DROP COLUMN " . ident($r['name'])); return ['message'=>'Column deleted. A SQLite backup was saved first.']; }
     if (!in_array($op, ['insert','update','delete'], true)) throw new Exception('Use SQL for this SQLite operation.');
     $values = $r['values'] ?? []; if (!is_array($values)) throw new Exception('Invalid row values.');
+    // valueFiles is supplied only by the native backend, from private temporary
+    // files it created. It is never accepted as a renderer-supplied path.
+    foreach (($r['valueFiles']??[]) as $name=>$path) {
+        if (array_key_exists($name,$values)) throw new Exception('Duplicate row value.');
+        $value=file_get_contents($path); if ($value===false) throw new Exception('Could not read the changed value. Retry saving.');
+        $values[$name]=$value;
+    }
     foreach ($values as $name => $value) {
         if (!isset($map[$name]) || $map[$name]['generated'] || $map[$name]['binary']) throw new Exception('This column is read-only.');
         if ($value !== null && !is_string($value)) throw new Exception('Row values must be text or SQL NULL.');
@@ -276,18 +392,22 @@ function run_request($db, $r) {
     try {
         [$liveKind, $liveDdl] = table_info($db, $table);
         if ($liveKind !== 'BASE TABLE' || $liveDdl !== $ddl || stable_key($db, $table, columns($db, $table, $liveDdl), $liveKind) !== $key) throw new Exception('The table changed. Refresh before saving.');
-        $original = $r['original'] ?? []; $where = []; $args = [];
-        foreach ($columns as $c) {
-            $name = $c['name']; if (!array_key_exists($name, $original)) throw new Exception('Refresh this row before changing it.');
-            $value = $original[$name]; if ($value !== null && !is_string($value)) throw new Exception('Invalid original row.');
-            // Reproduce the display representation, including dynamic BLOB storage.
-            $binary = $c['binary'] || in_array($name, $r['binaryColumns'] ?? [], true);
-            if ($binary && $value !== null) { if (!preg_match('/^0x([0-9a-f]{2})*$/iD', $value)) throw new Exception('Invalid binary value.'); $value = hex2bin(substr($value, 2)); }
-            $qc = ident($name);
-            $where[] = "CAST(CASE WHEN typeof($qc)='real' THEN quote($qc) ELSE $qc END AS BLOB) IS CAST(? AS BLOB)"; $args[] = $value;
+        if (isset($r['rowRef'])) {
+            [$predicate,$args]=locate_snapshot($db,$qt,$columns,$ddl,$key,$r['rowRef']);
+        } else {
+            $original = $r['original'] ?? []; $where = []; $args = [];
+            foreach ($columns as $c) {
+                $name = $c['name']; if (!array_key_exists($name, $original)) throw new Exception('Refresh this row before changing it.');
+                $value = $original[$name]; if ($value !== null && !is_string($value)) throw new Exception('Invalid original row.');
+                // Reproduce the display representation, including dynamic BLOB storage.
+                $binary = $c['binary'] || in_array($name, $r['binaryColumns'] ?? [], true);
+                if ($binary && $value !== null) { if (!preg_match('/^0x([0-9a-f]{2})*$/iD', $value)) throw new Exception('Invalid binary value.'); $value = hex2bin(substr($value, 2)); }
+                $qc = ident($name);
+                $where[] = "CAST(CASE WHEN typeof($qc)='real' THEN quote($qc) ELSE $qc END AS BLOB) IS CAST(? AS BLOB)"; $args[] = $value;
+            }
+            $predicate = implode(' AND ', $where);
+            if (count(rows($db, "SELECT 1 FROM $qt WHERE $predicate LIMIT 2", $args)) !== 1) throw new Exception('This row changed or was deleted. Refresh before saving.');
         }
-        $predicate = implode(' AND ', $where);
-        if (count(rows($db, "SELECT 1 FROM $qt WHERE $predicate LIMIT 2", $args)) !== 1) throw new Exception('This row changed or was deleted. Refresh before saving.');
         if ($op === 'delete') { $s = $db->prepare("DELETE FROM $qt WHERE $predicate"); $s->execute($args); }
         elseif ($values) { $s = $db->prepare("UPDATE $qt SET " . implode(',', array_map(fn($name) => ident($name) . '=?', array_keys($values))) . " WHERE $predicate"); $s->execute([...array_values($values), ...$args]); }
         if (($op === 'delete' || $values) && $s->rowCount() !== 1) throw new Exception('This row changed or was deleted. Refresh before saving.');
